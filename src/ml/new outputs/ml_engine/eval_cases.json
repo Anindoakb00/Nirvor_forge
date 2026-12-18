@@ -1,0 +1,20 @@
+{
+  "description": "15 noisy OCR prescription lines for the Step 7 acceptance test. A case passes when the top-1 generic equals expected_generic and, if expected_brand is set, the top-1 brand equals it. Test data only: the matcher never reads this file.",
+  "cases": [
+    {"id": 1,  "query": "Napa Extra 500mg",  "noise": "clean roadmap example",                 "expected_brand": "Napa Extra", "expected_generic": "Paracetamol + Caffeine"},
+    {"id": 2,  "query": "Azithro 500",       "noise": "abbreviated name",                      "expected_brand": null,         "expected_generic": "Azithromycin Dihydrate"},
+    {"id": 3,  "query": "Monas 10mg",        "noise": "clean roadmap example",                 "expected_brand": "Monas",      "expected_generic": "Montelukast Sodium"},
+    {"id": 4,  "query": "Sergel 20",         "noise": "unit missing",                          "expected_brand": "Sergel",     "expected_generic": "Esomeprazole"},
+    {"id": 5,  "query": "Ace Plus",          "noise": "no strength",                           "expected_brand": "Ace Plus",   "expected_generic": "Paracetamol + Caffeine"},
+    {"id": 6,  "query": "Seclo 20mg",        "noise": "clean roadmap example",                 "expected_brand": "Seclo",      "expected_generic": "Omeprazole"},
+    {"id": 7,  "query": "Nap4 500",          "noise": "OCR a->4",                              "expected_brand": "Napa",       "expected_generic": "Paracetamol"},
+    {"id": 8,  "query": "Fexo l20",          "noise": "OCR 1->l in strength",                  "expected_brand": "Fexo",       "expected_generic": "Fexofenadine Hydrochloride"},
+    {"id": 9,  "query": "Montair l0mg",      "noise": "OCR 1->l glued to unit",                "expected_brand": "Montair",    "expected_generic": "Montelukast Sodium"},
+    {"id": 10, "query": "Losectil 2O",       "noise": "OCR 0->O",                              "expected_brand": "Losectil",   "expected_generic": "Omeprazole"},
+    {"id": 11, "query": "Alatroll 10",       "noise": "doubled letter",                        "expected_brand": "Alatrol",    "expected_generic": "Cetirizine Hydrochloride"},
+    {"id": 12, "query": "Zimax 5OO mg",      "noise": "OCR 0->O twice",                        "expected_brand": "Zimax",      "expected_generic": "Azithromycin Dihydrate"},
+    {"id": 13, "query": "Nexurn 20",         "noise": "OCR m->rn",                             "expected_brand": "Nexum",      "expected_generic": "Esomeprazole"},
+    {"id": 14, "query": "Tab. Maxpr0 20",    "noise": "form prefix + OCR o->0 in name",        "expected_brand": "Maxpro",     "expected_generic": "Esomeprazole"},
+    {"id": 15, "query": "paracetamol 500 mg","noise": "generic name written, lowercase",       "expected_brand": null,         "expected_generic": "Paracetamol"}
+  ]
+}

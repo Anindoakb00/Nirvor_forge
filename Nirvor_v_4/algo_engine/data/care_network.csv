@@ -1,0 +1,61 @@
+source,target,cost,label,cost_class,dataset
+primary_care,district_hospital,10,referral,standard,fixture_demo
+primary_care,emergency,20,emergency,emergency_entry,fixture_demo
+primary_care,tertiary_hospital,30,referral,standard,fixture_demo
+district_hospital,tertiary_hospital,15,referral,standard,fixture_demo
+district_hospital,emergency,12,emergency,emergency_entry,fixture_demo
+emergency,tertiary_hospital,10,emergency,standard,fixture_demo
+emergency,district_hospital,18,step_down,standard,fixture_demo
+tertiary_hospital,district_hospital,20,step_down,standard,fixture_demo
+tertiary_hospital,primary_care,25,step_down,standard,fixture_demo
+district_hospital,specialty:allergy & immunology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:allergy & immunology,10,referral,standard,fixture_demo
+emergency,specialty:allergy & immunology,30,emergency,standard,fixture_demo
+district_hospital,specialty:cardiology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:cardiology,10,referral,standard,fixture_demo
+emergency,specialty:cardiology,30,emergency,standard,fixture_demo
+district_hospital,specialty:dermatology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:dermatology,10,referral,standard,fixture_demo
+emergency,specialty:dermatology,30,emergency,standard,fixture_demo
+district_hospital,specialty:endocrinology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:endocrinology,10,referral,standard,fixture_demo
+emergency,specialty:endocrinology,30,emergency,standard,fixture_demo
+district_hospital,specialty:gastroenterology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:gastroenterology,10,referral,standard,fixture_demo
+emergency,specialty:gastroenterology,30,emergency,standard,fixture_demo
+district_hospital,specialty:general medicine,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:general medicine,10,referral,standard,fixture_demo
+emergency,specialty:general medicine,30,emergency,standard,fixture_demo
+district_hospital,specialty:infectious disease,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:infectious disease,10,referral,standard,fixture_demo
+emergency,specialty:infectious disease,30,emergency,standard,fixture_demo
+district_hospital,specialty:internal medicine,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:internal medicine,10,referral,standard,fixture_demo
+emergency,specialty:internal medicine,30,emergency,standard,fixture_demo
+district_hospital,specialty:nephrology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:nephrology,10,referral,standard,fixture_demo
+emergency,specialty:nephrology,30,emergency,standard,fixture_demo
+district_hospital,specialty:neurology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:neurology,10,referral,standard,fixture_demo
+emergency,specialty:neurology,30,emergency,standard,fixture_demo
+district_hospital,specialty:orthopedics,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:orthopedics,10,referral,standard,fixture_demo
+emergency,specialty:orthopedics,30,emergency,standard,fixture_demo
+district_hospital,specialty:pediatrics,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:pediatrics,10,referral,standard,fixture_demo
+emergency,specialty:pediatrics,30,emergency,standard,fixture_demo
+district_hospital,specialty:psychiatry,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:psychiatry,10,referral,standard,fixture_demo
+emergency,specialty:psychiatry,30,emergency,standard,fixture_demo
+district_hospital,specialty:pulmonology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:pulmonology,10,referral,standard,fixture_demo
+emergency,specialty:pulmonology,30,emergency,standard,fixture_demo
+district_hospital,specialty:rheumatology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:rheumatology,10,referral,standard,fixture_demo
+emergency,specialty:rheumatology,30,emergency,standard,fixture_demo
+district_hospital,specialty:urology,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:urology,10,referral,standard,fixture_demo
+emergency,specialty:urology,30,emergency,standard,fixture_demo
+district_hospital,specialty:vascular surgery,25,elective,elective,fixture_demo
+tertiary_hospital,specialty:vascular surgery,10,referral,standard,fixture_demo
+emergency,specialty:vascular surgery,30,emergency,standard,fixture_demo

@@ -1,0 +1,771 @@
+{
+  "generated_at": "2026-12-17T14:01:35+00:00",
+  "data": {
+    "rows": 849,
+    "codes": 22,
+    "synonyms": 95
+  },
+  "params": {
+    "w_word": 0.45,
+    "w_char": 0.45,
+    "w_fuzz": 0.1,
+    "top_m": 3,
+    "temperature": 0.02,
+    "min_similarity": 0.2,
+    "min_term_coverage": 0.5,
+    "min_known_terms": 3,
+    "stemmer": "light"
+  },
+  "timing": {
+    "load_seconds": 0.338,
+    "ms_per_query_mean": 6.54,
+    "ms_per_query_p95": 7.24,
+    "target_ms": 50
+  },
+  "acceptance": {
+    "n_cases": 22,
+    "top1_accuracy": 0.8636363636363636,
+    "top3_accuracy": 0.9545454545454546,
+    "targets": {
+      "top1": ">0.75",
+      "top3": ">0.85"
+    },
+    "meets_targets": true,
+    "cases": [
+      {
+        "id": 1,
+        "category": "respiratory infection",
+        "query": "sore throat, stuffy nose, sinus pressure, cough, feeling run down",
+        "expected_code": "J00",
+        "predicted_code": "J00",
+        "predicted_description": "Acute nasopharyngitis [common cold]",
+        "confidence": 0.9887,
+        "top3": [
+          "J00",
+          "J30.9",
+          "J18.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 2,
+        "category": "dengue / viral fever",
+        "query": "high fever, body ache, headache, pain behind eyes, red skin rash",
+        "expected_code": "A90",
+        "predicted_code": "A90",
+        "predicted_description": "Dengue fever [classical dengue]",
+        "confidence": 1.0,
+        "top3": [
+          "A90",
+          "B54",
+          "B01.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 3,
+        "category": "UTI",
+        "query": "burning urination and lower abdominal pain, frequent urge to urinate",
+        "expected_code": "N39.0",
+        "predicted_code": "N39.0",
+        "predicted_description": "Urinary tract infection, site not specified",
+        "confidence": 0.995,
+        "top3": [
+          "N39.0",
+          "R17",
+          "A01.00"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 4,
+        "category": "GERD",
+        "query": "heartburn, acid coming up into the throat, worse when lying down",
+        "expected_code": "K21.9",
+        "predicted_code": "K21.9",
+        "predicted_description": "Gastro-esophageal reflux disease without esophagitis",
+        "confidence": 0.9999,
+        "top3": [
+          "K21.9",
+          "K27.9",
+          "L01.00"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 5,
+        "category": "migraine",
+        "query": "recurrent severe headache with blurred vision and nausea",
+        "expected_code": "G43.909",
+        "predicted_code": "G43.909",
+        "predicted_description": "Migraine, unspecified, not intractable, without status migrainosus",
+        "confidence": 0.9989,
+        "top3": [
+          "G43.909",
+          "B54",
+          "A01.00"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 6,
+        "category": "asthma",
+        "query": "wheezing, shortness of breath, chest tightness, cough with thick mucus",
+        "expected_code": "J45.909",
+        "predicted_code": "J45.909",
+        "predicted_description": "Unspecified asthma, uncomplicated",
+        "confidence": 0.5471,
+        "top3": [
+          "J45.909",
+          "J18.9",
+          "J30.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 7,
+        "category": "diabetes",
+        "query": "excessive thirst, frequent urination, blurred vision, wound not healing",
+        "expected_code": "E11.9",
+        "predicted_code": "G43.909",
+        "predicted_description": "Migraine, unspecified, not intractable, without status migrainosus",
+        "confidence": 0.9801,
+        "top3": [
+          "G43.909",
+          "E11.9",
+          "N39.0"
+        ],
+        "top1_correct": false,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 8,
+        "category": "hypertension",
+        "query": "persistent headache, dizziness, chest pain, lightheaded",
+        "expected_code": "I10",
+        "predicted_code": "I10",
+        "predicted_description": "Essential (primary) hypertension",
+        "confidence": 0.9911,
+        "top3": [
+          "I10",
+          "M47.812",
+          "E11.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 9,
+        "category": "malaria",
+        "query": "high fever with shaking chills, heavy sweating, vomiting, muscle pain",
+        "expected_code": "B54",
+        "predicted_code": "B54",
+        "predicted_description": "Unspecified malaria",
+        "confidence": 0.9992,
+        "top3": [
+          "B54",
+          "J18.9",
+          "A90"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 10,
+        "category": "typhoid",
+        "query": "fever for a week worse at night, abdominal pain, constipation then diarrhea",
+        "expected_code": "A01.00",
+        "predicted_code": "A01.00",
+        "predicted_description": "Typhoid fever, unspecified",
+        "confidence": 0.9965,
+        "top3": [
+          "A01.00",
+          "R17",
+          "K27.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 11,
+        "category": "impetigo",
+        "query": "red sores around nose and mouth oozing yellow fluid",
+        "expected_code": "L01.00",
+        "predicted_code": "L01.00",
+        "predicted_description": "Impetigo, unspecified",
+        "confidence": 1.0,
+        "top3": [
+          "L01.00",
+          "L40.9",
+          "J30.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 12,
+        "category": "jaundice",
+        "query": "yellow skin and eyes, dark urine, fatigue, weight loss",
+        "expected_code": "R17",
+        "predicted_code": "R17",
+        "predicted_description": "Unspecified jaundice",
+        "confidence": 0.9997,
+        "top3": [
+          "R17",
+          "J18.9",
+          "J30.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 13,
+        "category": "pneumonia",
+        "query": "high fever, chills, cough with bloody sputum, chest pain, difficulty breathing, racing heart",
+        "expected_code": "J18.9",
+        "predicted_code": "J18.9",
+        "predicted_description": "Pneumonia, unspecified organism",
+        "confidence": 0.7897,
+        "top3": [
+          "J18.9",
+          "J45.909",
+          "J30.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 14,
+        "category": "chicken pox",
+        "query": "itchy rash with small red bumps and blisters all over, mild fever, tired",
+        "expected_code": "B01.9",
+        "predicted_code": "B01.9",
+        "predicted_description": "Varicella without complication",
+        "confidence": 0.9189,
+        "top3": [
+          "B01.9",
+          "L01.00",
+          "B36.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 15,
+        "category": "psoriasis",
+        "query": "thick scaly patches of skin, cracked painful palms, pitted nails",
+        "expected_code": "L40.9",
+        "predicted_code": "L40.9",
+        "predicted_description": "Psoriasis, unspecified",
+        "confidence": 1.0,
+        "top3": [
+          "L40.9",
+          "B36.9",
+          "L01.00"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 16,
+        "category": "skin allergy / drug reaction",
+        "query": "itchy skin rash and burning after starting a new medicine",
+        "expected_code": "T88.7XXA",
+        "predicted_code": "L40.9",
+        "predicted_description": "Psoriasis, unspecified",
+        "confidence": 0.2719,
+        "top3": [
+          "L40.9",
+          "B01.9",
+          "L01.00"
+        ],
+        "top1_correct": false,
+        "top3_correct": false,
+        "status": "matched"
+      },
+      {
+        "id": 17,
+        "category": "allergic rhinitis",
+        "query": "sneezing, runny and blocked nose, watery itchy eyes",
+        "expected_code": "J30.9",
+        "predicted_code": "J30.9",
+        "predicted_description": "Allergic rhinitis, unspecified",
+        "confidence": 1.0,
+        "top3": [
+          "J30.9",
+          "J00",
+          "L40.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 18,
+        "category": "varicose veins",
+        "query": "bulging painful veins in the legs, swollen calves",
+        "expected_code": "I83.819",
+        "predicted_code": "I83.819",
+        "predicted_description": "Varicose veins of unspecified lower extremity with pain",
+        "confidence": 1.0,
+        "top3": [
+          "I83.819",
+          "M13.0",
+          "L40.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 19,
+        "category": "arthritis",
+        "query": "swollen stiff joints, muscle weakness, painful to walk",
+        "expected_code": "M13.0",
+        "predicted_code": "M13.0",
+        "predicted_description": "Polyarthritis, unspecified",
+        "confidence": 1.0,
+        "top3": [
+          "M13.0",
+          "M47.812",
+          "I83.819"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 20,
+        "category": "cervical spondylosis",
+        "query": "neck pain and back pain, numbness in arms and legs, poor balance",
+        "expected_code": "M47.812",
+        "predicted_code": "M47.812",
+        "predicted_description": "Spondylosis without myelopathy or radiculopathy, cervical region",
+        "confidence": 1.0,
+        "top3": [
+          "M47.812",
+          "L40.9",
+          "I10"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 21,
+        "category": "peptic ulcer",
+        "query": "bloody stools, weakness, anaemia, upper stomach pain",
+        "expected_code": "K27.9",
+        "predicted_code": "K27.9",
+        "predicted_description": "Peptic ulcer, site unspecified, unspecified as acute or chronic, without hemorrhage or perforation",
+        "confidence": 1.0,
+        "top3": [
+          "K27.9",
+          "A01.00",
+          "K21.9"
+        ],
+        "top1_correct": true,
+        "top3_correct": true,
+        "status": "matched"
+      },
+      {
+        "id": 22,
+        "category": "fungal skin infection",
+        "query": "itchy rash with discoloured patches of skin, scaly bumps",
+        "expected_code": "B36.9",
+        "predicted_code": "L40.9",
+        "predicted_description": "Psoriasis, unspecified",
+        "confidence": 0.6631,
+        "top3": [
+          "L40.9",
+          "B36.9",
+          "B01.9"
+        ],
+        "top1_correct": false,
+        "top3_correct": true,
+        "status": "matched"
+      }
+    ]
+  },
+  "heldout_test": {
+    "n": 212,
+    "source": "Gretel symptom_to_diagnosis TEST split (never used for building or tuning)",
+    "top1_accuracy": 0.910377358490566,
+    "top3_accuracy": 0.9858490566037735,
+    "unknown_rate": 0.0,
+    "expected_calibration_error": 0.0438,
+    "top1_by_code": {
+      "A01.00": {
+        "correct": 5,
+        "n": 9,
+        "accuracy": 0.556
+      },
+      "A90": {
+        "correct": 6,
+        "n": 10,
+        "accuracy": 0.6
+      },
+      "B01.9": {
+        "correct": 8,
+        "n": 10,
+        "accuracy": 0.8
+      },
+      "B36.9": {
+        "correct": 9,
+        "n": 9,
+        "accuracy": 1.0
+      },
+      "B54": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "E11.9": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "G43.909": {
+        "correct": 9,
+        "n": 10,
+        "accuracy": 0.9
+      },
+      "I10": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "I83.819": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "J00": {
+        "correct": 8,
+        "n": 10,
+        "accuracy": 0.8
+      },
+      "J18.9": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "J30.9": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "J45.909": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "K21.9": {
+        "correct": 9,
+        "n": 10,
+        "accuracy": 0.9
+      },
+      "K27.9": {
+        "correct": 8,
+        "n": 10,
+        "accuracy": 0.8
+      },
+      "L01.00": {
+        "correct": 9,
+        "n": 10,
+        "accuracy": 0.9
+      },
+      "L40.9": {
+        "correct": 9,
+        "n": 10,
+        "accuracy": 0.9
+      },
+      "M13.0": {
+        "correct": 10,
+        "n": 10,
+        "accuracy": 1.0
+      },
+      "M47.812": {
+        "correct": 9,
+        "n": 10,
+        "accuracy": 0.9
+      },
+      "N39.0": {
+        "correct": 9,
+        "n": 9,
+        "accuracy": 1.0
+      },
+      "R17": {
+        "correct": 7,
+        "n": 7,
+        "accuracy": 1.0
+      },
+      "T88.7XXA": {
+        "correct": 8,
+        "n": 8,
+        "accuracy": 1.0
+      }
+    },
+    "sample_misses": [
+      {
+        "text": "I have a burning sensation in my stomach that comes and goes. It's worse when I eat and when I lie down. I also have heartburn and indigestion.",
+        "expected": "K27.9",
+        "predicted": [
+          "K21.9",
+          "K27.9",
+          "N39.0"
+        ]
+      },
+      {
+        "text": "I've been coughing up phlegm and my back hurts. I also feel weak and disoriented, and my neck hurts.",
+        "expected": "M47.812",
+        "predicted": [
+          "J00",
+          "M47.812",
+          "J18.9"
+        ]
+      },
+      {
+        "text": "I have a stomach ache and I am feeling feverish. I also have chills and a headache.",
+        "expected": "A01.00",
+        "predicted": [
+          "B54",
+          "A01.00",
+          "A90"
+        ]
+      },
+      {
+        "text": "I've been vomiting for a few days now and I've been feeling really sick. I have stomach pains and dizziness, and I've lost my appetite. My arms, back, and neck are also in pain.",
+        "expected": "A90",
+        "predicted": [
+          "A01.00",
+          "B01.9",
+          "R17"
+        ]
+      },
+      {
+        "text": "I have been having a headache that is throbbing and is on one side of my head. It is also making me feel nauseous and lightheaded.",
+        "expected": "G43.909",
+        "predicted": [
+          "B54",
+          "T88.7XXA",
+          "G43.909"
+        ]
+      },
+      {
+        "text": "I've been coughing a lot and having trouble breathing. My throat hurts and I feel like I have a lot of phlegm in my chest. My nose has been running a lot and I feel really stuffy.",
+        "expected": "J00",
+        "predicted": [
+          "J18.9",
+          "J45.909",
+          "J00"
+        ]
+      },
+      {
+        "text": "I have a lot of heartburn and I feel like I'm choking when I eat. I also have a lot of stomach pain and I vomit a lot.",
+        "expected": "K21.9",
+        "predicted": [
+          "A01.00",
+          "K21.9",
+          "K27.9"
+        ]
+      },
+      {
+        "text": "I've been feeling really run down and feeble. My throat hurts, and I've got a nasty cough. I've also got a lot of chills and a high temperature.",
+        "expected": "J00",
+        "predicted": [
+          "B54",
+          "J00",
+          "J18.9"
+        ]
+      },
+      {
+        "text": "I've been having a lot of trouble breathing, and I feel like I'm constantly nauseous. I also have mild belly pain. It's been really scary.",
+        "expected": "A01.00",
+        "predicted": [
+          "J45.909",
+          "J18.9",
+          "J30.9"
+        ]
+      },
+      {
+        "text": "I have a fever, headache, and I'm tired all the time. I don't want to eat anything.",
+        "expected": "B01.9",
+        "predicted": [
+          "A01.00",
+          "B01.9",
+          "K27.9"
+        ]
+      },
+      {
+        "text": "I have a rash all over my body and it's really itchy. I'm also vomiting and my joints hurt. ",
+        "expected": "A90",
+        "predicted": [
+          "B01.9",
+          "B54",
+          "B36.9"
+        ]
+      },
+      {
+        "text": "I have a rash on my face that is red, swollen, and tender to the touch. It is also very uncomfortable to handle.",
+        "expected": "L01.00",
+        "predicted": [
+          "L40.9",
+          "L01.00",
+          "B01.9"
+        ]
+      },
+      {
+        "text": "I have been having a lot of problems with my skin. It is constantly peeling and I have developed rashes on my arms. It is really itchy and it is making my life miserable.",
+        "expected": "L40.9",
+        "predicted": [
+          "A90",
+          "L40.9",
+          "B01.9"
+        ]
+      },
+      {
+        "text": "I have been feeling very tired and weak. I have no appetite. I have been having a fever and chills every night. I have also been vomiting since yesterday.",
+        "expected": "A01.00",
+        "predicted": [
+          "A90",
+          "A01.00",
+          "B01.9"
+        ]
+      },
+      {
+        "text": "I have a burning pain in my stomach that comes and goes. I have problems swallowing and feel bloated and gassy. I have a bitter taste in my mouth.",
+        "expected": "K27.9",
+        "predicted": [
+          "K21.9",
+          "K27.9",
+          "A01.00"
+        ]
+      },
+      {
+        "text": "I have been feeling really sick lately. I have been having chills and fever, and my stomach has been hurting really badly. I just don't feel like myself at all.",
+        "expected": "A01.00",
+        "predicted": [
+          "B54",
+          "A01.00",
+          "J18.9"
+        ]
+      },
+      {
+        "text": "I have a rash on my skin that is causing a lot of discomfort. It is red and inflamed, and it is spreading all over my body. The rash is also accompanied by intense itching, especially on my arms and legs.",
+        "expected": "B01.9",
+        "predicted": [
+          "I83.819",
+          "B01.9",
+          "B54"
+        ]
+      },
+      {
+        "text": "I have been experiencing muscle pain that makes it difficult for me to move around. I have lost my apetite and feel vomiting. My legs and back pain a lot. I have been feeling very weak and tired. ",
+        "expected": "A90",
+        "predicted": [
+          "M13.0",
+          "A90",
+          "I83.819"
+        ]
+      },
+      {
+        "text": "I have a severe headache that feels like pressure in my head. I also have a mild fever and small red spots on my back.",
+        "expected": "A90",
+        "predicted": [
+          "B01.9",
+          "A90",
+          "I10"
+        ]
+      }
+    ]
+  },
+  "off_topic_rejection": {
+    "n": 12,
+    "rejected": 12,
+    "rejection_rate": 1.0,
+    "cases": [
+      {
+        "text": "",
+        "status": "unknown",
+        "reason": "no symptom text provided"
+      },
+      {
+        "text": "   ",
+        "status": "unknown",
+        "reason": "no symptom text provided"
+      },
+      {
+        "text": "qxzvbwq zzkj",
+        "status": "unknown",
+        "reason": "no recognised clinical terms in text"
+      },
+      {
+        "text": "500 mg twice daily",
+        "status": "unknown",
+        "reason": "text is mostly not about symptoms"
+      },
+      {
+        "text": "i want to buy a new car tomorrow",
+        "status": "unknown",
+        "reason": "best match below similarity threshold"
+      },
+      {
+        "text": "the weather in dhaka is nice today",
+        "status": "unknown",
+        "reason": "text is mostly not about symptoms"
+      },
+      {
+        "text": "my phone screen is cracked",
+        "status": "unknown",
+        "reason": "text is mostly not about symptoms"
+      },
+      {
+        "text": "please send me the invoice",
+        "status": "unknown",
+        "reason": "no recognised clinical terms in text"
+      },
+      {
+        "text": "football match score",
+        "status": "unknown",
+        "reason": "no recognised clinical terms in text"
+      },
+      {
+        "text": "1234567890",
+        "status": "unknown",
+        "reason": "no symptom text provided"
+      },
+      {
+        "text": "book a table for two",
+        "status": "unknown",
+        "reason": "no recognised clinical terms in text"
+      },
+      {
+        "text": "please call the doctor tomorrow",
+        "status": "unknown",
+        "reason": "best match below similarity threshold"
+      }
+    ]
+  }
+}

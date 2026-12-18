@@ -1,0 +1,749 @@
+{
+  "generated_at": "2026-12-17T13:56:55+00:00",
+  "data": {
+    "medicines_rows": 21595,
+    "generics_in_prior": 1661
+  },
+  "timing": {
+    "load_seconds": 0.475,
+    "ms_per_query_acceptance": 52.08,
+    "ms_per_query_synthetic": 49.82
+  },
+  "acceptance_15_case": {
+    "n_cases": 15,
+    "top1_accuracy": 1.0,
+    "generic_top1_accuracy": 1.0,
+    "top5_generic_recall": 1.0,
+    "passed": 15,
+    "target": ">0.90 top-1",
+    "meets_target": true,
+    "cases": [
+      {
+        "id": 1,
+        "query": "Napa Extra 500mg",
+        "noise": "clean roadmap example",
+        "expected_brand": "Napa Extra",
+        "expected_generic": "Paracetamol + Caffeine",
+        "predicted_brand": "Napa Extra",
+        "predicted_generic": "Paracetamol + Caffeine",
+        "predicted_strength": "500 mg + 65 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.9804,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Zara Extra",
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.0074
+          },
+          {
+            "brand": "Atp Extra",
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.0038
+          },
+          {
+            "brand": "Napa Extend",
+            "generic": "Paracetamol",
+            "confidence": 0.0021
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "query": "Azithro 500",
+        "noise": "abbreviated name",
+        "expected_brand": null,
+        "expected_generic": "Azithromycin Dihydrate",
+        "predicted_brand": "Azithro",
+        "predicted_generic": "Azithromycin Dihydrate",
+        "predicted_strength": "500 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.7882,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Razithro",
+            "generic": "Azithromycin Dihydrate",
+            "confidence": 0.0464
+          },
+          {
+            "brand": "Zithro",
+            "generic": "Azithromycin Dihydrate",
+            "confidence": 0.0363
+          },
+          {
+            "brand": "Azithrocin",
+            "generic": "Azithromycin Dihydrate",
+            "confidence": 0.0338
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "query": "Monas 10mg",
+        "noise": "clean roadmap example",
+        "expected_brand": "Monas",
+        "expected_generic": "Montelukast Sodium",
+        "predicted_brand": "Monas",
+        "predicted_generic": "Montelukast Sodium",
+        "predicted_strength": "10 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.9496,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Monas Oft",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.0243
+          },
+          {
+            "brand": "Monovas",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.0068
+          },
+          {
+            "brand": "Monalast",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.003
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "query": "Sergel 20",
+        "noise": "unit missing",
+        "expected_brand": "Sergel",
+        "expected_generic": "Esomeprazole",
+        "predicted_brand": "Sergel",
+        "predicted_generic": "Esomeprazole",
+        "predicted_strength": "20 mg",
+        "predicted_dosage_form": "Capsule (Delayed Release)",
+        "confidence": 0.935,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Sergel Mups",
+            "generic": "Esomeprazole (MUPS tablet)",
+            "confidence": 0.0407
+          },
+          {
+            "brand": "Pergel",
+            "generic": "Esomeprazole",
+            "confidence": 0.0219
+          },
+          {
+            "brand": "Pregel",
+            "generic": "Pantoprazole Sodium Sesquihydrate",
+            "confidence": 0.0003
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "query": "Ace Plus",
+        "noise": "no strength",
+        "expected_brand": "Ace Plus",
+        "expected_generic": "Paracetamol + Caffeine",
+        "predicted_brand": "Ace Plus",
+        "predicted_generic": "Paracetamol + Caffeine",
+        "predicted_strength": "500 mg + 65 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.7119,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Acep Plus",
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.152
+          },
+          {
+            "brand": "Aces Plus",
+            "generic": "Super antioxidant [vitamins & minerals]",
+            "confidence": 0.0249
+          },
+          {
+            "brand": "Ease Plus",
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.0242
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "query": "Seclo 20mg",
+        "noise": "clean roadmap example",
+        "expected_brand": "Seclo",
+        "expected_generic": "Omeprazole",
+        "predicted_brand": "Seclo",
+        "predicted_generic": "Omeprazole",
+        "predicted_strength": "20 mg",
+        "predicted_dosage_form": "Capsule (Delayed Release)",
+        "confidence": 0.953,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Seclogen",
+            "generic": "Omeprazole",
+            "confidence": 0.0192
+          },
+          {
+            "brand": "Seclo Mups",
+            "generic": "Omeprazole (MUPS tablet)",
+            "confidence": 0.014
+          },
+          {
+            "brand": "Steclo",
+            "generic": "Clobetasol Propionate (Topical Preparation)",
+            "confidence": 0.0032
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "query": "Nap4 500",
+        "noise": "OCR a->4",
+        "expected_brand": "Napa",
+        "expected_generic": "Paracetamol",
+        "predicted_brand": "Napa",
+        "predicted_generic": "Paracetamol",
+        "predicted_strength": "500 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.8825,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Napa Rapid",
+            "generic": "Paracetamol",
+            "confidence": 0.0439
+          },
+          {
+            "brand": "Napa One",
+            "generic": "Paracetamol",
+            "confidence": 0.0337
+          },
+          {
+            "brand": "Napa Extra",
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.0198
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "query": "Fexo l20",
+        "noise": "OCR 1->l in strength",
+        "expected_brand": "Fexo",
+        "expected_generic": "Fexofenadine Hydrochloride",
+        "predicted_brand": "Fexo",
+        "predicted_generic": "Fexofenadine Hydrochloride",
+        "predicted_strength": "120 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.7287,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Fexon",
+            "generic": "Fexofenadine Hydrochloride",
+            "confidence": 0.0803
+          },
+          {
+            "brand": "Fexole",
+            "generic": "Fexofenadine Hydrochloride",
+            "confidence": 0.0394
+          },
+          {
+            "brand": "Fexona",
+            "generic": "Fexofenadine Hydrochloride",
+            "confidence": 0.0394
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "query": "Montair l0mg",
+        "noise": "OCR 1->l glued to unit",
+        "expected_brand": "Montair",
+        "expected_generic": "Montelukast Sodium",
+        "predicted_brand": "Montair",
+        "predicted_generic": "Montelukast Sodium",
+        "predicted_strength": "10 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.9047,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Montair Odt",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.0641
+          },
+          {
+            "brand": "Mont-R",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.0164
+          },
+          {
+            "brand": "Montril",
+            "generic": "Montelukast Sodium",
+            "confidence": 0.0046
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "query": "Losectil 2O",
+        "noise": "OCR 0->O",
+        "expected_brand": "Losectil",
+        "expected_generic": "Omeprazole",
+        "predicted_brand": "Losectil",
+        "predicted_generic": "Omeprazole",
+        "predicted_strength": "20 mg",
+        "predicted_dosage_form": "Capsule (Delayed Release)",
+        "confidence": 0.5744,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Losectil V",
+            "generic": "Omeprazole",
+            "confidence": 0.2496
+          },
+          {
+            "brand": "Losectil Dr",
+            "generic": "Omeprazole",
+            "confidence": 0.1372
+          },
+          {
+            "brand": "Losectil Mups",
+            "generic": "Omeprazole (MUPS tablet)",
+            "confidence": 0.0158
+          }
+        ]
+      },
+      {
+        "id": 11,
+        "query": "Alatroll 10",
+        "noise": "doubled letter",
+        "expected_brand": "Alatrol",
+        "expected_generic": "Cetirizine Hydrochloride",
+        "predicted_brand": "Alatrol",
+        "predicted_generic": "Cetirizine Hydrochloride",
+        "predicted_strength": "10 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.9454,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Silatrol",
+            "generic": "Cetirizine Hydrochloride",
+            "confidence": 0.0114
+          },
+          {
+            "brand": "Asitrol",
+            "generic": "Cetirizine Hydrochloride",
+            "confidence": 0.0075
+          },
+          {
+            "brand": "Avastrol",
+            "generic": "Atorvastatin Calcium",
+            "confidence": 0.006
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "query": "Zimax 5OO mg",
+        "noise": "OCR 0->O twice",
+        "expected_brand": "Zimax",
+        "expected_generic": "Azithromycin Dihydrate",
+        "predicted_brand": "Zimax",
+        "predicted_generic": "Azithromycin Dihydrate",
+        "predicted_strength": "500 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.9706,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Imax",
+            "generic": "Esomeprazole",
+            "confidence": 0.0041
+          },
+          {
+            "brand": "Zidimax",
+            "generic": "Ceftazidime Pentahydrate",
+            "confidence": 0.004
+          },
+          {
+            "brand": "Azimex",
+            "generic": "Azithromycin Dihydrate",
+            "confidence": 0.0033
+          }
+        ]
+      },
+      {
+        "id": 13,
+        "query": "Nexurn 20",
+        "noise": "OCR m->rn",
+        "expected_brand": "Nexum",
+        "expected_generic": "Esomeprazole",
+        "predicted_brand": "Nexum",
+        "predicted_generic": "Esomeprazole",
+        "predicted_strength": "20 mg",
+        "predicted_dosage_form": "Capsule (Delayed Release)",
+        "confidence": 0.9247,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Nexum Mups",
+            "generic": "Esomeprazole (MUPS tablet)",
+            "confidence": 0.0681
+          },
+          {
+            "brand": "Exium",
+            "generic": "Esomeprazole",
+            "confidence": 0.0022
+          },
+          {
+            "brand": "Nexe",
+            "generic": "Esomeprazole",
+            "confidence": 0.0011
+          }
+        ]
+      },
+      {
+        "id": 14,
+        "query": "Tab. Maxpr0 20",
+        "noise": "form prefix + OCR o->0 in name",
+        "expected_brand": "Maxpro",
+        "expected_generic": "Esomeprazole",
+        "predicted_brand": "Maxpro",
+        "predicted_generic": "Esomeprazole",
+        "predicted_strength": "20 mg",
+        "predicted_dosage_form": "Tablet (Enteric Coated)",
+        "confidence": 0.9029,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "Maxpro Mups",
+            "generic": "Esomeprazole (MUPS tablet)",
+            "confidence": 0.0515
+          },
+          {
+            "brand": "Maxpro Hp",
+            "generic": "Esomeprazole + Amoxicillin + Clarithromycin",
+            "confidence": 0.0396
+          },
+          {
+            "brand": "Gaspro",
+            "generic": "Esomeprazole",
+            "confidence": 0.0011
+          }
+        ]
+      },
+      {
+        "id": 15,
+        "query": "paracetamol 500 mg",
+        "noise": "generic name written, lowercase",
+        "expected_brand": null,
+        "expected_generic": "Paracetamol",
+        "predicted_brand": null,
+        "predicted_generic": "Paracetamol",
+        "predicted_strength": "500 mg",
+        "predicted_dosage_form": "Tablet",
+        "confidence": 0.7426,
+        "status": "matched",
+        "generic_correct": true,
+        "brand_correct": true,
+        "top1_correct": true,
+        "in_top5": true,
+        "alternatives": [
+          {
+            "brand": "G-Paracetamol",
+            "generic": "Paracetamol",
+            "confidence": 0.158
+          },
+          {
+            "brand": null,
+            "generic": "Paracetamol + Caffeine",
+            "confidence": 0.088
+          },
+          {
+            "brand": null,
+            "generic": "Paracetamol (IV Infusion)",
+            "confidence": 0.0025
+          }
+        ]
+      }
+    ]
+  },
+  "synthetic_stress_test": {
+    "n": 1000,
+    "seed": 42,
+    "method": "Random clean rows; brand name corrupted once (OCR glyph swap, deletion, duplication, truncation to 70%, transposition or case change); 80% get the first strength number, 30% of tablets/capsules/syrups/injections get a Tab./Cap./Syp./Inj. prefix.",
+    "brand_top1_accuracy": 0.895,
+    "generic_top1_accuracy": 0.924,
+    "generic_top3_accuracy": 0.972,
+    "unknown_rate": 0.003,
+    "generic_top1_by_noise_type": {
+      "case": {
+        "accuracy": 0.9808,
+        "n": 156
+      },
+      "delete": {
+        "accuracy": 0.947,
+        "n": 132
+      },
+      "duplicate": {
+        "accuracy": 0.9792,
+        "n": 144
+      },
+      "none": {
+        "accuracy": 0.9857,
+        "n": 70
+      },
+      "swap": {
+        "accuracy": 0.9615,
+        "n": 286
+      },
+      "transpose": {
+        "accuracy": 0.8909,
+        "n": 110
+      },
+      "truncate": {
+        "accuracy": 0.6176,
+        "n": 102
+      }
+    },
+    "sample_failures": [
+      {
+        "line": "Expan 6mg",
+        "true_brand": "Expansol",
+        "true_generic": "Hydroxyethyl Starch + Sodium Chloride",
+        "pred_brand": "Exopan",
+        "pred_generic": "Pantoprazole Sodium Sesquihydrate"
+      },
+      {
+        "line": "Tab. Ostocal  500",
+        "true_brand": "Ostocal G",
+        "true_generic": "Calcium Carbonate [Coral source] + Vitamin D3",
+        "pred_brand": "Ostocal",
+        "pred_generic": "Calcium Carbonate"
+      },
+      {
+        "line": "Micodenm 2",
+        "true_brand": "Micoderm",
+        "true_generic": "Miconazole Nitrate (Oral Gel)",
+        "pred_brand": "Micoderm",
+        "pred_generic": "Miconazole Nitrate (Topical)"
+      },
+      {
+        "line": "rTibac 2mg",
+        "true_brand": "Tribac",
+        "true_generic": "Ceftriaxone Sodium",
+        "pred_brand": "Radibac",
+        "pred_generic": "Levofloxacin Hemihydrate"
+      },
+      {
+        "line": "esmin 5 mg",
+        "true_brand": "Desmin",
+        "true_generic": "Desloratadine",
+        "pred_brand": "Esamin",
+        "pred_generic": "Amino Acid + D-Sorbitol + Electrolytes"
+      },
+      {
+        "line": "Tab. Meomin 500",
+        "true_brand": "Mecomin",
+        "true_generic": "Mecobalamin",
+        "pred_brand": "Metomin",
+        "pred_generic": "Metformin Hydrochloride"
+      },
+      {
+        "line": "Ostovi",
+        "true_brand": "Ostovit D",
+        "true_generic": "Calcium Lactate Gluconate + Calcium Carbonate + Vitamin C + Vitamin D3",
+        "pred_brand": "Ostovit D",
+        "pred_generic": "Colecalciferol [Vitamin D3]"
+      },
+      {
+        "line": "uLf 250",
+        "true_brand": "Luf",
+        "true_generic": "Flucloxacillin Sodium",
+        "pred_brand": "Olif",
+        "pred_generic": "Fluconazole"
+      },
+      {
+        "line": "Pmee 1 mg",
+        "true_brand": "Pmec",
+        "true_generic": "Pimecrolimus",
+        "pred_brand": "Pime-4",
+        "pred_generic": "Cefepime Hydrochloride"
+      },
+      {
+        "line": "Beta 0.25",
+        "true_brand": "Betaxol",
+        "true_generic": "Betaxolol Hydrochloride",
+        "pred_brand": "Bet-A",
+        "pred_generic": "Betamethasone"
+      },
+      {
+        "line": "Zila 250",
+        "true_brand": "Zilapro",
+        "true_generic": "Cefprozil",
+        "pred_brand": "Zilas",
+        "pred_generic": "Bilastine"
+      },
+      {
+        "line": "I-S0l 5mg",
+        "true_brand": "I-Sol",
+        "true_generic": "Sodium Chloride (Ophthalmic Solution)",
+        "pred_brand": "unknown",
+        "pred_generic": "unknown"
+      },
+      {
+        "line": "Noin 4",
+        "true_brand": "Noir",
+        "true_generic": "Hydroquinone",
+        "pred_brand": "Novin",
+        "pred_generic": "Xylometazoline Hydrochloride"
+      },
+      {
+        "line": "Tab. Benzo 3",
+        "true_brand": "Benzopam",
+        "true_generic": "Bromazepam",
+        "pred_brand": "Benzol",
+        "pred_generic": "Metronidazole"
+      },
+      {
+        "line": "fungin 1mg",
+        "true_brand": "Fungin",
+        "true_generic": "Clotrimazole (Ear drop)",
+        "pred_brand": "Fungin",
+        "pred_generic": "Clotrimazole (Topical)"
+      },
+      {
+        "line": "Zolopt 1",
+        "true_brand": "Zolopt Br",
+        "true_generic": "Brinzolamide + Brimonidine Tartrate",
+        "pred_brand": "Zolopt",
+        "pred_generic": "Brinzolamide"
+      },
+      {
+        "line": "VITAMIN B12 1",
+        "true_brand": "Vitamin B12",
+        "true_generic": "Cyanocobalamin",
+        "pred_brand": null,
+        "pred_generic": "Vitamin B1, B6 & B12"
+      },
+      {
+        "line": "Hra D 500",
+        "true_brand": "Har D",
+        "true_generic": "Calcium Carbonate [Elemental source] + Vitamin D3",
+        "pred_brand": "Cora-D",
+        "pred_generic": "Calcium Carbonate [Coral source] + Vitamin D3"
+      },
+      {
+        "line": "Tab. Roamycine 3",
+        "true_brand": "Rovamycine",
+        "true_generic": "Spiramycin",
+        "pred_brand": "Romycin",
+        "pred_generic": "Azithromycin Dihydrate"
+      },
+      {
+        "line": "Tanox P",
+        "true_brand": "Tanox Plus",
+        "true_generic": "Super antioxidant [vitamins & minerals]",
+        "pred_brand": "Tanox",
+        "pred_generic": "Betacarotene + Vitamin C + Vitamin E"
+      },
+      {
+        "line": "G-Tetracycllne",
+        "true_brand": "G-Tetracycline",
+        "true_generic": "Tetracycline Hydrochloride (Ophthalmic)",
+        "pred_brand": "Tetracycline",
+        "pred_generic": "Tetracycline Hydrochloride (Oral)"
+      },
+      {
+        "line": "Tab. Cardifort",
+        "true_brand": "Cardifort Plus",
+        "true_generic": "Amlodipine Besilate + Atenolol",
+        "pred_brand": "Cardifort",
+        "pred_generic": "Amlodipine Besilate"
+      },
+      {
+        "line": "Espi",
+        "true_brand": "Espirar",
+        "true_generic": "Levomenthol + Thymol + Terpineol + Chlorobutanol",
+        "pred_brand": "Esp",
+        "pred_generic": "Folic Acid + Zinc Sulfate Monohydrate"
+      },
+      {
+        "line": "cAedol 100",
+        "true_brand": "Acedol",
+        "true_generic": "Aceclofenac",
+        "pred_brand": "Cedol",
+        "pred_generic": "Metronidazole"
+      },
+      {
+        "line": "Topo",
+        "true_brand": "Toposar",
+        "true_generic": "Etoposide",
+        "pred_brand": "Top",
+        "pred_generic": "Ketoprofen (oral & injection)"
+      }
+    ]
+  }
+}
