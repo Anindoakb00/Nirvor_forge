@@ -1,0 +1,23 @@
+source_label,icd10_code,specialty,mapping_note
+allergy,J30.9,Allergy & Immunology,Source texts describe nasal congestion / sneezing / watery eyes (allergic rhinitis)
+arthritis,M13.0,Rheumatology,Source texts describe several swollen stiff joints (polyarthritis)
+bronchial asthma,J45.909,Pulmonology,Unspecified asthma without complication
+cervical spondylosis,M47.812,Orthopedics,Cervical spondylosis without myelopathy or radiculopathy
+chicken pox,B01.9,Infectious Disease,Varicella without complication
+common cold,J00,Internal Medicine,Acute nasopharyngitis
+dengue,A90,Infectious Disease,Classical dengue fever
+diabetes,E11.9,Endocrinology,Type 2 assumed (most common adult presentation); type not stated in source
+drug reaction,T88.7XXA,Internal Medicine,Unspecified adverse drug effect; initial encounter
+fungal infection,B36.9,Dermatology,Superficial skin mycosis
+gastroesophageal reflux disease,K21.9,Gastroenterology,GERD without esophagitis
+hypertension,I10,Cardiology,Essential hypertension
+impetigo,L01.00,Dermatology,Impetigo unspecified
+jaundice,R17,Gastroenterology,Symptom code: cause of jaundice not specified in source
+malaria,B54,Infectious Disease,Unspecified malaria
+migraine,G43.909,Neurology,Migraine unspecified; not intractable
+peptic ulcer disease,K27.9,Gastroenterology,Peptic ulcer; site and acuity unspecified
+pneumonia,J18.9,Pulmonology,Pneumonia; organism unspecified
+psoriasis,L40.9,Dermatology,Psoriasis unspecified
+typhoid,A01.00,Infectious Disease,Typhoid fever unspecified
+urinary tract infection,N39.0,Urology,UTI; site not specified
+varicose veins,I83.819,Vascular Surgery,Source texts describe painful visible leg veins

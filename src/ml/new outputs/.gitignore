@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# raw archives over 100 MB stay out of git (roadmap Step 1)
+data/*.zip
+data/*.tar.gz
+data/raw_archives/
