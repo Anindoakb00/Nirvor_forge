@@ -26,7 +26,9 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-const SAMPLE_TEXT = 'Tab. Seclo 20mg\nNapa Extra 500mg\nMonas l0mg\nzzqqxx';
+// Demo preset: Seclo (normal matched), Simvastatin + Clarithromycin (a real
+// high-severity pair in the algo_engine interaction graph), zzqqxx (unknown).
+const SAMPLE_TEXT = 'Tab. Seclo 20mg\nSimvastatin 20mg\nClarithromycin 500mg\nzzqqxx';
 
 const PLACEHOLDER = 'Tab. Seclo 20mg\nNapa Extra 500mg\nMonas 10mg\n(one medicine per line)';
 
