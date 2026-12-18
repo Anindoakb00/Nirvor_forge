@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nirvor — Clinical Triage</title>
+  <meta name="description" content="Nirvor clinical triage: match OCR prescription lines against the Bangladesh medicine dataset." />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">N</div>
+        <div>
+          <p class="brand-name">Nirvor</p>
+          <p class="brand-sub">Clinical Triage</p>
+        </div>
+      </div>
+      <nav class="topnav" aria-label="Primary">
+        <button class="nav-tab is-active" type="button" data-view="triage">Triage workspace</button>
+        <button class="nav-tab" type="button" data-view="system">System status</button>
+        <a class="nav-link" href="/docs" target="_blank" rel="noreferrer">API docs</a>
+      </nav>
+      <div class="health" aria-live="polite">
+        <span id="healthDot" class="health-dot is-idle"></span>
+        <span id="healthText">Checking backend…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ============ TRIAGE VIEW ============ -->
+    <section id="view-triage" class="view">
+      <div class="page-head">
+        <div>
+          <h1>Prescription triage</h1>
+          <p class="lede">Paste OCR prescription lines and match them against the Bangladesh medicine dataset. Review low-confidence lines before clinical use.</p>
+        </div>
+        <span id="matcherBadge" class="badge badge-neutral">Matcher: idle</span>
+      </div>
+
+      <div id="errorBanner" class="banner banner-error" role="alert" hidden>
+        <strong>Triage unavailable.</strong> <span id="errorText"></span>
+      </div>
+      <div id="degradedBanner" class="banner banner-warn" role="alert" hidden>
+        <strong>Matcher dataset not loaded.</strong>
+        <span id="degradedText">Matches may be unconfirmed — check NIRVOR_DATA_DIR on the host.</span>
+      </div>
+
+      <div class="layout">
+        <section class="panel" aria-labelledby="inputHeading">
+          <div class="panel-head">
+            <h2 id="inputHeading">OCR input</h2>
+            <span class="hint">One medicine per line · max 50 lines</span>
+          </div>
+          <label class="visually-hidden" for="rxText">Prescription text, one medicine per line</label>
+          <textarea id="rxText" rows="9" spellcheck="false"
+            placeholder="Tab. Seclo 20mg&#10;Napa Extra 500mg&#10;Monas 10mg&#10;(one medicine per line)"></textarea>
+          <div class="field-row">
+            <label for="topK">Alternatives per line</label>
+            <select id="topK">
+              <option value="1">1</option>
+              <option value="3" selected>3</option>
+              <option value="5">5</option>
+              <option value="10">10</option>
+            </select>
+            <span id="lineCount" class="hint">0 lines</span>
+          </div>
+          <div class="actions">
+            <button id="runBtn" class="btn btn-primary" type="button" disabled>
+              <span id="runSpinner" class="spinner" hidden></span>
+              <span id="runLabel">Run triage</span>
+            </button>
+            <button id="sampleBtn" class="btn btn-secondary" type="button">Load sample</button>
+            <button id="clearBtn" class="btn btn-ghost" type="button">Clear</button>
+          </div>
+          <p class="fineprint">Sample includes a clean match, an OCR digit error (<code>Monas l0mg</code>), and an unknown line so you can see every state.</p>
+        </section>
+
+        <section class="panel panel-results" aria-labelledby="resultsHeading">
+          <div class="panel-head">
+            <h2 id="resultsHeading">Results</h2>
+            <div class="filters" role="tablist" aria-label="Filter results">
+              <button class="filter is-active" type="button" data-filter="all">All</button>
+              <button class="filter" type="button" data-filter="matched">Matched</button>
+              <button class="filter" type="button" data-filter="unknown">Needs review</button>
+            </div>
+          </div>
+
+          <div class="metrics" id="metrics" hidden>
+            <div class="metric"><span class="metric-label">Lines processed</span><span class="metric-value" id="mTotal">0</span></div>
+            <div class="metric"><span class="metric-label">Matched</span><span class="metric-value metric-good" id="mMatched">0</span></div>
+            <div class="metric"><span class="metric-label">Needs review</span><span class="metric-value metric-warn" id="mUnknown">0</span></div>
+            <div class="metric"><span class="metric-label">Avg. confidence</span><span class="metric-value" id="mAvg">—</span></div>
+          </div>
+
+          <div id="emptyState" class="empty">
+            <h3>No triage results yet</h3>
+            <p>Paste OCR prescription text, then choose <strong>Run triage</strong>. Or load the sample to see matched, low-confidence, and unknown lines.</p>
+            <button class="btn btn-secondary" type="button" id="emptySampleBtn">Load sample</button>
+          </div>
+
+          <div id="skeleton" class="skeleton" hidden aria-hidden="true">
+            <div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>
+          </div>
+
+          <div id="tableWrap" class="table-wrap" hidden>
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th scope="col">OCR input</th>
+                  <th scope="col">Matched medicine</th>
+                  <th scope="col">Strength / form</th>
+                  <th scope="col">Confidence</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="resultsBody"></tbody>
+            </table>
+            <p id="noRows" class="hint pad" hidden>No lines in this view.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ SYSTEM VIEW ============ -->
+    <section id="view-system" class="view" hidden>
+      <div class="page-head">
+        <div>
+          <h1>System status</h1>
+          <p class="lede">Live readiness of the Nirvor_v_4 service and its ML matcher dataset.</p>
+        </div>
+        <button id="refreshHealthBtn" class="btn btn-secondary" type="button">Refresh</button>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <h2>Service liveness</h2>
+          <p class="card-big" id="sysLiveness">—</p>
+          <p class="hint"><code>GET /healthz</code></p>
+        </article>
+        <article class="card">
+          <h2>Matcher readiness</h2>
+          <p class="card-big" id="sysMatcher">—</p>
+          <p class="hint"><code>GET /api/forge/health</code></p>
+        </article>
+        <article class="card">
+          <h2>Dataset rows</h2>
+          <p class="card-big" id="sysRows">—</p>
+          <p class="hint" id="sysMlRoot">ML root: —</p>
+        </article>
+      </div>
+      <div id="sysError" class="banner banner-warn" role="alert" hidden></div>
+      <section class="panel">
+        <h2>Endpoints in use</h2>
+        <ul class="endpoint-list">
+          <li><code>POST /api/forge/triage</code> — triage prescription lines</li>
+          <li><code>GET /api/forge/health</code> — matcher readiness, load error, row count</li>
+          <li><code>GET /healthz</code> — plain liveness probe</li>
+          <li><code>GET /docs</code> — interactive API documentation</li>
+        </ul>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <p>Nirvor Clinical Triage · For clinician review — always verify low-confidence and unknown lines against the original prescription.</p>
+    </footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

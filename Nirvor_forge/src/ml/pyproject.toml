@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nirvor-ml"
+version = "1.0.0"
+description = "Nirvor prescription matcher and triage handler (ML engine for Nirvor_v_4 / Nirvor_forge)"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.0",
+    "rapidfuzz>=3.0",
+    "metaphone>=0.6",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[tool.setuptools.packages.find]
+include = ["ml_engine*"]

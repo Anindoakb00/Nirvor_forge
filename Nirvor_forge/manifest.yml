@@ -1,0 +1,27 @@
+modules:
+  jira:issuePanel:
+    - key: nirvor-forge-hello-world-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Nirvor_forge
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  external:
+    fetch:
+      backend:
+        - address: https://<YOUR-DEPLOYED-HOST>
+  scopes: []
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/dde5412f-9a26-4b71-84a7-af27a546da58

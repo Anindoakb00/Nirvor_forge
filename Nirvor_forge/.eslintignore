@@ -1,0 +1,3 @@
+# Python ML engine is not JavaScript; eslint only covers the Forge JS/JSX.
+src/ml/
+node_modules/
