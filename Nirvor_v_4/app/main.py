@@ -3,6 +3,8 @@
 Endpoints:
     POST /api/forge/triage   {"lines": [...]} or {"text": "...", "top_k": 3}
     GET  /api/forge/health   matcher readiness, load error and row count
+    GET  /api/algo/health    DSA engine component stats (algo_engine/)
+    POST /api/algo/*         interactions / outbreak / route (algo_engine/)
     GET  /healthz            plain liveness probe
 
 The ML engine stays in Nirvor_forge/src/ml (single source of truth). Its location
@@ -62,8 +64,24 @@ from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
+# algo_engine lives at the project root; make it importable on Vercel too.
+_project_root_str = str(_PROJECT_ROOT)
+if os.path.normcase(_project_root_str) not in [os.path.normcase(p) for p in sys.path]:
+    sys.path.insert(0, _project_root_str)
+
+try:
+    from algo_engine.router import router as _algo_router
+
+    _ALGO_IMPORT_ERROR: str | None = None
+except Exception as exc:  # algo engine must never stop the forge API booting
+    _algo_router = None  # type: ignore[assignment]
+    _ALGO_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
+
 app = FastAPI(title="Nirvor_v_4", version="1.0.0",
               description="Prescription OCR triage backed by the Nirvor_forge ML engine.")
+
+if _algo_router is not None:
+    app.include_router(_algo_router)
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
