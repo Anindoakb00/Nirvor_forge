@@ -14,12 +14,15 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Tab,
   TabList,
   TabPanel,
   Tabs,
+  Tag,
   Text,
   TextArea,
+  Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -213,9 +216,115 @@ const severityAppearance = (severity) => {
   return 'inprogress';
 };
 
-// DSA insights from /api/algo/* (v-0.0.2), rendered below the NCT-1 match
-// results with UI Kit components only. A missing or failed algo payload
-// degrades to a warning banner — it never hides the triage results above.
+// Small helpers for the DSA insights section below.
+const asArray = (value) => (Array.isArray(value) ? value : []);
+const numberOr = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+
+// Formats a Poisson p-value: tiny values become "<0.0001" instead of "1e-9".
+const formatPValue = (value) => {
+  const p = numberOr(value, null);
+  if (p === null) {
+    return 'n/a';
+  }
+  return p < 0.0001 ? '<0.0001' : p.toFixed(4);
+};
+
+// Shown first: says when findings come from placeholder (fixture_demo) data and
+// lists the data gaps the backend reported. Clinicians must see this.
+const ProvenanceBanner = ({ provenance, dataGaps }) => {
+  const gaps = asArray(dataGaps);
+  const hasFixtures = Boolean(provenance && provenance.contains_fixture_data);
+  if (!hasFixtures && gaps.length === 0) {
+    return null;
+  }
+  return (
+    <SectionMessage
+      title={hasFixtures ? 'Demo reference data: not for clinical decisions' : 'Reference data gaps'}
+      appearance={hasFixtures ? 'warning' : 'information'}
+    >
+      <Stack space="space.050">
+        {hasFixtures ? (
+          <Text>
+            {cleanValue(provenance && provenance.notice)
+              || 'Some findings come from placeholder data that has not been clinically sourced.'}
+          </Text>
+        ) : null}
+        {gaps.slice(0, 6).map((gap) => <Text key={gap}>{`• ${gap}`}</Text>)}
+        {gaps.length > 6 ? <Text>{`…and ${gaps.length - 6} more (see /api/algo/health).`}</Text> : null}
+      </Stack>
+    </SectionMessage>
+  );
+};
+
+// One drug-drug conflict: severity, the two ingredients, which prescription
+// lines they came from, and the dataset label behind the finding.
+const ConflictItem = ({ conflict }) => {
+  // Prefer prescription line ids (assess API); fall back to generic names (legacy API).
+  const linesA = asArray(conflict && (conflict.lines_a || conflict.inputs_a)).join(', ');
+  const linesB = asArray(conflict && (conflict.lines_b || conflict.inputs_b)).join(', ');
+  return (
+    <Stack space="space.050">
+      <Inline space="space.050" alignBlock="center">
+        <Lozenge appearance={severityAppearance(conflict && conflict.severity)}>
+          {cleanValue(conflict && conflict.severity) || 'unknown'}
+        </Lozenge>
+        <Strong>{`${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`}</Strong>
+        {conflict && conflict.dataset ? <Tag text={conflict.dataset} /> : null}
+      </Inline>
+      <Text>{cleanValue(conflict && conflict.explanation) || 'Review this combination before prescribing.'}</Text>
+      {linesA || linesB ? (
+        <Text>
+          {conflict && conflict.same_product
+            ? `Both ingredients are in one product: ${linesA}`
+            : `Lines: ${linesA || '—'} ↔ ${linesB || '—'}`}
+        </Text>
+      ) : null}
+    </Stack>
+  );
+};
+
+// One ICD-10 code: its links and a Dijkstra referral route with costs.
+const ConditionItem = ({ condition }) => {
+  const referral = (condition && condition.referral) || {};
+  const links = asArray(condition && condition.links);
+  const path = asArray(referral.path);
+  return (
+    <Stack space="space.050">
+      <Inline space="space.050" alignBlock="center">
+        <Lozenge appearance="new">{cleanValue(condition && condition.icd10_code) || 'Unknown'}</Lozenge>
+        <Text>
+          {[cleanValue(referral.condition), cleanValue(referral.specialty)].filter(Boolean).join(' · ')
+            || 'No specialty mapping'}
+        </Text>
+      </Inline>
+      {referral.found && path.length > 0 ? (
+        <Text>
+          {`Referral: ${path.map((node) => node.replace('specialty:', '').replace(/_/g, ' ')).join(' → ')}`
+            + ` · cost ${numberOr(referral.total_cost, 0)}`
+            + ` · urgency ${cleanValue(referral.urgency_applied) || cleanValue(referral.urgency) || 'routine'}`
+            + (referral.urgency_source ? ` (${referral.urgency_source})` : '')}
+        </Text>
+      ) : (
+        <Text>{cleanValue(referral.reason) || 'No referral route found.'}</Text>
+      )}
+      {links.map((link, index) => (
+        <Inline key={`${link && link.target}-${index}`} space="space.050" alignBlock="center">
+          <Tag text={cleanValue(link && link.edge_type) || 'link'} />
+          <Text>
+            {`${cleanValue(link && link.target) || 'Unknown'}${link && link.note ? ` — ${link.note}` : ''}`
+              + (link && link.matched_code && link.matched_code !== condition.icd10_code
+                ? ` (via ${link.matched_code})` : '')}
+          </Text>
+          {link && link.dataset ? <Tag text={link.dataset} /> : null}
+        </Inline>
+      ))}
+    </Stack>
+  );
+};
+
+// DSA insights from /api/algo/assess (or the legacy endpoints), rendered below
+// the match results with UI Kit components only. A missing or failed algo
+// payload degrades to a warning banner and never hides the triage results above.
 const AlgoInsights = ({ algo }) => {
   if (!algo || typeof algo !== 'object') {
     return null;
@@ -223,79 +332,126 @@ const AlgoInsights = ({ algo }) => {
   const interactions = algo.interactions && typeof algo.interactions === 'object'
     ? algo.interactions
     : {};
-  const conflicts = Array.isArray(interactions.conflicts) ? interactions.conflicts : [];
-  const signals = Array.isArray(algo.signals) ? algo.signals : [];
-  const queue = Array.isArray(algo.queue) ? algo.queue : [];
+  const conflicts = asArray(interactions.conflicts);
+  const duplicates = asArray(algo.duplicates);
+  const conditions = asArray(algo.conditions);
+  const signals = asArray(algo.signals);
+  const queue = asArray(algo.queue);
+  const skipped = asArray(algo.skipped);
 
-  return (
-    <Stack space="space.200">
-      <Heading as="h3">DSA insights</Heading>
-
-      {algo.available !== true ? (
+  if (algo.available !== true) {
+    return (
+      <Stack space="space.200">
+        <Heading as="h3">DSA insights</Heading>
         <SectionMessage title="Algo insights unavailable" appearance="warning">
           <Text>
             The interaction, outbreak, and routing service did not answer. Medicine
-            matches above are unaffected — check the Nirvor_v_4 deployment if this persists.
+            matches above are unaffected. Check the Nirvor_v_4 deployment if this persists.
           </Text>
         </SectionMessage>
-      ) : conflicts.length === 0 ? (
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack space="space.200">
+      <Inline space="space.100" alignBlock="center">
+        <Heading as="h3">DSA insights</Heading>
+        {algo.mode === 'legacy' ? <Lozenge appearance="moved">legacy API</Lozenge> : null}
+      </Inline>
+
+      <ProvenanceBanner provenance={algo.provenance} dataGaps={algo.dataGaps} />
+
+      {skipped.length > 0 ? (
+        <Inline space="space.050" alignBlock="center">
+          <Lozenge appearance="moved">{`${skipped.length} unverified`}</Lozenge>
+          <Text>
+            {`Not checked for interactions until reviewed: ${skipped.map((item) => cleanValue(item && item.id) || '?').join(', ')}`}
+          </Text>
+        </Inline>
+      ) : null}
+
+      {conflicts.length === 0 ? (
         <Inline space="space.050" alignBlock="center">
           <Lozenge appearance="success">No known drug conflicts</Lozenge>
-          <Text>No catalogued interactions among the matched medicines.</Text>
+          <Text>No catalogued interactions among the verified medicines.</Text>
         </Inline>
       ) : (
         <SectionMessage
           title={`Drug interaction warning${conflicts.length === 1 ? '' : 's'} (${conflicts.length})`}
           appearance={conflicts.some((conflict) => conflict && conflict.severity === 'high') ? 'error' : 'warning'}
         >
-          <Stack space="space.100">
+          <Stack space="space.150">
             {conflicts.map((conflict, index) => (
-              <Stack key={`${conflict && conflict.drug_a}-${conflict && conflict.drug_b}-${index}`} space="space.050">
-                <Inline space="space.050" alignBlock="center">
-                  <Lozenge appearance={severityAppearance(conflict && conflict.severity)}>
-                    {cleanValue(conflict && conflict.severity) || 'low'}
-                  </Lozenge>
-                  <Text>
-                    {`${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`}
-                  </Text>
-                </Inline>
-                <Text>{cleanValue(conflict && conflict.explanation) || 'Review this combination before prescribing.'}</Text>
-              </Stack>
+              <ConflictItem key={`${conflict && conflict.drug_a}-${conflict && conflict.drug_b}-${index}`} conflict={conflict} />
             ))}
           </Stack>
         </SectionMessage>
       )}
 
-      {signals.length > 0 ? (
-        <Stack space="space.100">
-          <Heading as="h4">Outbreak signals</Heading>
-          {signals.map((signal, index) => (
-            <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
-              <Lozenge appearance={signal && signal.rising ? 'removed' : 'moved'}>
-                {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
-              </Lozenge>
-              <Text>
-                {`${signal && typeof signal.count === 'number' ? signal.count : 0} cases in ${signal && typeof signal.window_hours === 'number' ? signal.window_hours : 24}h · spike ${signal && typeof signal.spike_ratio === 'number' ? signal.spike_ratio : 0}x vs baseline`}
+      {duplicates.length > 0 ? (
+        <SectionMessage title={`Same ingredient on several lines (${duplicates.length})`} appearance="warning">
+          <Stack space="space.050">
+            {duplicates.map((duplicate, index) => (
+              <Text key={`${duplicate && duplicate.ingredient}-${index}`}>
+                {`${cleanValue(duplicate && duplicate.ingredient) || 'Unknown'}: ${asArray(duplicate && (duplicate.lines || duplicate.inputs)).join(' · ')}`}
               </Text>
-            </Inline>
+            ))}
+          </Stack>
+        </SectionMessage>
+      ) : null}
+
+      {conditions.length > 0 ? (
+        <Stack space="space.100">
+          <Heading as="h4">Conditions & referral routes</Heading>
+          {conditions.map((condition, index) => (
+            <ConditionItem key={`${condition && condition.icd10_code}-${index}`} condition={condition} />
           ))}
         </Stack>
       ) : null}
 
+      <Stack space="space.100">
+        <Heading as="h4">Outbreak signals</Heading>
+        {signals.length === 0 ? (
+          <Text>
+            {numberOr(algo.trackedCases, 0) > 0
+              ? `No signals among ${algo.trackedCases} tracked cases.`
+              : 'No case history yet. Add ICD-10 codes to triage runs to start tracking.'}
+          </Text>
+        ) : signals.map((signal, index) => (
+          <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
+            <Lozenge appearance={signal && signal.significant ? 'removed' : (signal && signal.rising ? 'moved' : 'default')}>
+              {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
+            </Lozenge>
+            <Text>
+              {`${numberOr(signal && signal.count, 0)} cases in ${numberOr(signal && signal.window_hours, 24)}h`
+                + ` · baseline ${numberOr(signal && signal.baseline_count, 0)}`
+                + ` · spike ${numberOr(signal && signal.spike_ratio, 0)}x`
+                + ` · p ${formatPValue(signal && signal.p_value)}`}
+            </Text>
+            {signal && signal.significant ? <Lozenge appearance="removed">significant</Lozenge> : null}
+          </Inline>
+        ))}
+      </Stack>
+
       {queue.length > 0 ? (
         <Stack space="space.100">
           <Heading as="h4">Recommended review order</Heading>
-          <Text>Needs-review lines first, then the blurriest OCR — safest order to work the queue.</Text>
           {queue.slice(0, 10).map((item, index) => (
-            <Inline key={`${item && item.id}-${index}`} space="space.050" alignBlock="center">
-              <Badge appearance="primary">{item && typeof item.priority_rank === 'number' ? item.priority_rank : index + 1}</Badge>
-              <Lozenge appearance={item && item.status === 'matched' ? 'success' : 'moved'}>
-                {item && item.status === 'matched' ? 'matched' : 'needs review'}
-              </Lozenge>
-              <Text>
-                {`${cleanValue(item && item.id) || `Line ${index + 1}`} · ${isUnknownValue(item && item.generic_name) ? 'Unknown' : cleanValue(item.generic_name)} · confidence ${formatPercent(item && item.confidence)}`}
-              </Text>
-            </Inline>
+            <Stack key={`${item && item.id}-${index}`} space="space.025">
+              <Inline space="space.050" alignBlock="center">
+                <Badge appearance="primary">{numberOr(item && item.priority_rank, index + 1)}</Badge>
+                <Lozenge appearance={item && item.status === 'matched' ? 'success' : 'moved'}>
+                  {item && item.status === 'matched' ? 'matched' : 'needs review'}
+                </Lozenge>
+                <Text>
+                  {`${cleanValue(item && item.id) || `Line ${index + 1}`} · ${isUnknownValue(item && item.generic_name) ? 'Unknown' : cleanValue(item.generic_name)}`}
+                </Text>
+              </Inline>
+              {asArray(item && item.reasons).length > 0 ? (
+                <Text>{`Why: ${asArray(item.reasons).join(' · ')}`}</Text>
+              ) : null}
+            </Stack>
           ))}
         </Stack>
       ) : null}
@@ -305,6 +461,9 @@ const AlgoInsights = ({ algo }) => {
 
 const App = () => {
   const [prescriptionText, setPrescriptionText] = useState('');
+  // Optional comma-separated ICD-10 codes (e.g. "A90, J18.9"). They drive the
+  // referral routes and are stored per issue as outbreak history.
+  const [icd10Text, setIcd10Text] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -317,7 +476,10 @@ const App = () => {
     setError(null);
     setResult(null);
     try {
-      const response = await invoke('triagePrescription', { text: prescriptionText });
+      const response = await invoke('triagePrescription', {
+        text: prescriptionText,
+        icd10_codes: icd10Text,
+      });
       if (!response || response.ok !== true) {
         setError((response && response.error) || 'The triage service returned an unexpected response.');
         return;
@@ -339,6 +501,7 @@ const App = () => {
 
   const clearAll = () => {
     setPrescriptionText('');
+    setIcd10Text('');
     setResult(null);
     setError(null);
     setIsLoading(false);
@@ -397,6 +560,15 @@ const App = () => {
           onChange={(event) => setPrescriptionText(event.target.value)}
           placeholder={PLACEHOLDER}
           minimumRows={6}
+          isDisabled={isLoading}
+        />
+        <Label labelFor="icd10-codes">ICD-10 codes (optional, comma separated)</Label>
+        <Textfield
+          id="icd10-codes"
+          name="icd10-codes"
+          value={icd10Text}
+          onChange={(event) => setIcd10Text(event.target.value)}
+          placeholder="e.g. A90, J18.9"
           isDisabled={isLoading}
         />
         <Inline space="space.100" alignBlock="center">

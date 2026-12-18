@@ -18,7 +18,9 @@ permissions:
     fetch:
       backend:
         - address: https://nirvor-forge.vercel.app
-  scopes: []
+  scopes:
+    # Forge Key-Value Storage: per-issue ICD-10 history for outbreak signals.
+    - storage:app
 app:
   runtime:
     name: nodejs24.x

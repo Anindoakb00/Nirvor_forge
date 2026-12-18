@@ -1,0 +1,9 @@
+label,rank
+critical,4
+emergency,4
+high,3
+moderate,2
+medium,2
+low,1
+routine,1
+unknown,0

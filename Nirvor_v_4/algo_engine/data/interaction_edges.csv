@@ -1,0 +1,26 @@
+drug_a,drug_b,severity,explanation,dataset,source
+Warfarin,Aspirin,high,Combined anticoagulant/antiplatelet effect raises major bleeding risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Warfarin,Ibuprofen,high,NSAID plus warfarin raises GI bleeding risk and INR.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Warfarin,Diclofenac,high,NSAID plus warfarin raises GI bleeding risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Warfarin,Paracetamol,moderate,Regular paracetamol can potentiate warfarin and raise INR; monitor INR.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Warfarin,Ciprofloxacin,moderate,Ciprofloxacin can raise INR and bleeding risk with warfarin.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Aspirin,Ibuprofen,moderate,Ibuprofen can blunt aspirin's antiplatelet effect and add GI bleeding risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Aspirin,Clopidogrel,high,Dual antiplatelet therapy raises major bleeding risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Clopidogrel,Omeprazole,moderate,Omeprazole (CYP2C19) may reduce clopidogrel activation; consider pantoprazole.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Methotrexate,Ibuprofen,high,NSAIDs reduce methotrexate clearance and raise toxicity risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Methotrexate,Diclofenac,high,NSAIDs reduce methotrexate clearance and raise toxicity risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Lithium,Ibuprofen,high,NSAIDs can raise lithium levels and cause toxicity.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Lithium,Furosemide,moderate,Diuretics can raise lithium levels; monitor lithium and hydration.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Spironolactone,Lisinopril,high,ACE inhibitor plus potassium-sparing diuretic raises hyperkalemia risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Enalapril,Spironolactone,high,ACE inhibitor plus potassium-sparing diuretic raises hyperkalemia risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Simvastatin,Clarithromycin,high,Clarithromycin (CYP3A4) raises simvastatin levels and rhabdomyolysis risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Simvastatin,Amlodipine,moderate,Amlodipine raises simvastatin exposure; cap simvastatin dose.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Tramadol,Sertraline,high,Combined serotonergic effect raises serotonin syndrome and seizure risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Tramadol,Fluoxetine,high,Combined serotonergic effect raises serotonin syndrome and seizure risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Sildenafil,Isosorbide Mononitrate,high,Nitrate plus PDE5 inhibitor can cause severe hypotension.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Metformin,Ciprofloxacin,moderate,Ciprofloxacin can alter glucose control; monitor blood glucose with metformin.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Amlodipine,Clarithromycin,moderate,Clarithromycin can raise amlodipine levels and hypotension risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Digoxin,Furosemide,moderate,Loop-diuretic potassium/magnesium loss raises digoxin toxicity risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Digoxin,Amiodarone,high,Amiodarone raises digoxin levels; reduce digoxin dose and monitor.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Theophylline,Ciprofloxacin,high,Ciprofloxacin raises theophylline levels and toxicity risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+Carbamazepine,Clarithromycin,high,Clarithromycin raises carbamazepine levels and toxicity risk.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed

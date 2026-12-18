@@ -1,0 +1,43 @@
+marker,kind,route
+ophthalmic,route,ophthalmic
+ophthalmic solution,route,ophthalmic
+eye ointment,route,ophthalmic
+oral,route,oral
+oral preparation,route,oral
+oral gel,route,oral
+topical,route,topical
+topical preparation,route,topical
+cream,form,topical
+lotion,form,topical
+shampoo,form,topical
+nail lacquer,form,topical
+scalp preparation,form,topical
+injection,route,parenteral
+iv infusion,route,parenteral
+oral & injection,route,mixed
+nasal spray,route,nasal
+nasal preparation,route,nasal
+inhaler,route,inhaled
+inhalation capsule,route,inhaled
+inhalation aerosol,route,inhaled
+dry powder inhaler,route,inhaled
+nebuliser suspension,route,inhaled
+nebuliser solution,route,inhaled
+solution for inhalation,route,inhaled
+ear drop,route,otic
+vaginal,route,vaginal
+vaginal tablet,route,vaginal
+vaginal cream,route,vaginal
+vaginal gel,route,vaginal
+vaginal suppository,route,vaginal
+vaginal pessary,route,vaginal
+rectal,route,rectal
+sublingual tablet,route,sublingual
+sublingual spray,route,sublingual
+mouthwash,route,oromucosal
+tablet,form,oral
+fc tablet,form,oral
+mups tablet,form,oral
+sr tablet,form,oral
+cr tablet,form,oral
+capsule,form,oral
