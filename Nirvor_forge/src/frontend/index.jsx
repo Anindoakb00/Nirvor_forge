@@ -23,7 +23,9 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-const SAMPLE_TEXT = 'Tab. Seclo 20mg\nNapa Extra 500mg\nMonas l0mg\nzzqqxx';
+// Demo preset: Seclo (normal matched), Simvastatin + Clarithromycin (a real
+// high-severity pair in the algo_engine interaction graph), zzqqxx (unknown).
+const SAMPLE_TEXT = 'Tab. Seclo 20mg\nSimvastatin 20mg\nClarithromycin 500mg\nzzqqxx';
 
 const PLACEHOLDER = 'Tab. Seclo 20mg\nNapa Extra 500mg\nMonas 10mg\n(one medicine per line)';
 
@@ -225,6 +227,7 @@ const AlgoInsights = ({ algo }) => {
     : {};
   const conflicts = Array.isArray(interactions.conflicts) ? interactions.conflicts : [];
   const signals = Array.isArray(algo.signals) ? algo.signals : [];
+  const activeSpikes = signals.filter((signal) => signal && signal.rising === true);
   const queue = Array.isArray(algo.queue) ? algo.queue : [];
 
   return (
@@ -266,21 +269,35 @@ const AlgoInsights = ({ algo }) => {
         </SectionMessage>
       )}
 
-      {signals.length > 0 ? (
-        <Stack space="space.100">
-          <Heading as="h4">Outbreak signals</Heading>
-          {signals.map((signal, index) => (
-            <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
-              <Lozenge appearance={signal && signal.rising ? 'removed' : 'moved'}>
-                {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
-              </Lozenge>
-              <Text>
-                {`${signal && typeof signal.count === 'number' ? signal.count : 0} cases in ${signal && typeof signal.window_hours === 'number' ? signal.window_hours : 24}h · spike ${signal && typeof signal.spike_ratio === 'number' ? signal.spike_ratio : 0}x vs baseline`}
-              </Text>
-            </Inline>
-          ))}
-        </Stack>
-      ) : null}
+      <Stack space="space.100">
+        <Heading as="h4">Ward outbreak monitor</Heading>
+        {algo.available !== true ? (
+          <Inline space="space.050" alignBlock="center">
+            <Lozenge appearance="default">No data</Lozenge>
+            <Text>Ward outbreak monitor: unavailable — the algo service did not answer.</Text>
+          </Inline>
+        ) : activeSpikes.length === 0 ? (
+          <Inline space="space.050" alignBlock="center">
+            <Lozenge appearance="success">All clear</Lozenge>
+            <Text>Ward outbreak monitor: 0 active spikes in the current window</Text>
+          </Inline>
+        ) : (
+          <Inline space="space.050" alignBlock="center">
+            <Lozenge appearance="removed">{`${activeSpikes.length} active spike${activeSpikes.length === 1 ? '' : 's'}`}</Lozenge>
+            <Text>{`Ward outbreak monitor: ${activeSpikes.length} active spike${activeSpikes.length === 1 ? '' : 's'} in the current window`}</Text>
+          </Inline>
+        )}
+        {signals.map((signal, index) => (
+          <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
+            <Lozenge appearance={signal && signal.rising ? 'removed' : 'moved'}>
+              {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
+            </Lozenge>
+            <Text>
+              {`${signal && typeof signal.count === 'number' ? signal.count : 0} cases in ${signal && typeof signal.window_hours === 'number' ? signal.window_hours : 24}h · spike ${signal && typeof signal.spike_ratio === 'number' ? signal.spike_ratio : 0}x vs baseline`}
+            </Text>
+          </Inline>
+        ))}
+      </Stack>
 
       {queue.length > 0 ? (
         <Stack space="space.100">
