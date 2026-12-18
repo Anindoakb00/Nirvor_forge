@@ -203,6 +203,106 @@ const ResultsTable = ({ items, emptyText }) => (
   />
 );
 
+const severityAppearance = (severity) => {
+  if (severity === 'high') {
+    return 'removed';
+  }
+  if (severity === 'moderate') {
+    return 'moved';
+  }
+  return 'inprogress';
+};
+
+// DSA insights from /api/algo/* (v-0.0.2), rendered below the NCT-1 match
+// results with UI Kit components only. A missing or failed algo payload
+// degrades to a warning banner — it never hides the triage results above.
+const AlgoInsights = ({ algo }) => {
+  if (!algo || typeof algo !== 'object') {
+    return null;
+  }
+  const interactions = algo.interactions && typeof algo.interactions === 'object'
+    ? algo.interactions
+    : {};
+  const conflicts = Array.isArray(interactions.conflicts) ? interactions.conflicts : [];
+  const signals = Array.isArray(algo.signals) ? algo.signals : [];
+  const queue = Array.isArray(algo.queue) ? algo.queue : [];
+
+  return (
+    <Stack space="space.200">
+      <Heading as="h3">DSA insights</Heading>
+
+      {algo.available !== true ? (
+        <SectionMessage title="Algo insights unavailable" appearance="warning">
+          <Text>
+            The interaction, outbreak, and routing service did not answer. Medicine
+            matches above are unaffected — check the Nirvor_v_4 deployment if this persists.
+          </Text>
+        </SectionMessage>
+      ) : conflicts.length === 0 ? (
+        <Inline space="space.050" alignBlock="center">
+          <Lozenge appearance="success">No known drug conflicts</Lozenge>
+          <Text>No catalogued interactions among the matched medicines.</Text>
+        </Inline>
+      ) : (
+        <SectionMessage
+          title={`Drug interaction warning${conflicts.length === 1 ? '' : 's'} (${conflicts.length})`}
+          appearance={conflicts.some((conflict) => conflict && conflict.severity === 'high') ? 'error' : 'warning'}
+        >
+          <Stack space="space.100">
+            {conflicts.map((conflict, index) => (
+              <Stack key={`${conflict && conflict.drug_a}-${conflict && conflict.drug_b}-${index}`} space="space.050">
+                <Inline space="space.050" alignBlock="center">
+                  <Lozenge appearance={severityAppearance(conflict && conflict.severity)}>
+                    {cleanValue(conflict && conflict.severity) || 'low'}
+                  </Lozenge>
+                  <Text>
+                    {`${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`}
+                  </Text>
+                </Inline>
+                <Text>{cleanValue(conflict && conflict.explanation) || 'Review this combination before prescribing.'}</Text>
+              </Stack>
+            ))}
+          </Stack>
+        </SectionMessage>
+      )}
+
+      {signals.length > 0 ? (
+        <Stack space="space.100">
+          <Heading as="h4">Outbreak signals</Heading>
+          {signals.map((signal, index) => (
+            <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
+              <Lozenge appearance={signal && signal.rising ? 'removed' : 'moved'}>
+                {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
+              </Lozenge>
+              <Text>
+                {`${signal && typeof signal.count === 'number' ? signal.count : 0} cases in ${signal && typeof signal.window_hours === 'number' ? signal.window_hours : 24}h · spike ${signal && typeof signal.spike_ratio === 'number' ? signal.spike_ratio : 0}x vs baseline`}
+              </Text>
+            </Inline>
+          ))}
+        </Stack>
+      ) : null}
+
+      {queue.length > 0 ? (
+        <Stack space="space.100">
+          <Heading as="h4">Recommended review order</Heading>
+          <Text>Needs-review lines first, then the blurriest OCR — safest order to work the queue.</Text>
+          {queue.slice(0, 10).map((item, index) => (
+            <Inline key={`${item && item.id}-${index}`} space="space.050" alignBlock="center">
+              <Badge appearance="primary">{item && typeof item.priority_rank === 'number' ? item.priority_rank : index + 1}</Badge>
+              <Lozenge appearance={item && item.status === 'matched' ? 'success' : 'moved'}>
+                {item && item.status === 'matched' ? 'matched' : 'needs review'}
+              </Lozenge>
+              <Text>
+                {`${cleanValue(item && item.id) || `Line ${index + 1}`} · ${isUnknownValue(item && item.generic_name) ? 'Unknown' : cleanValue(item.generic_name)} · confidence ${formatPercent(item && item.confidence)}`}
+              </Text>
+            </Inline>
+          ))}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [prescriptionText, setPrescriptionText] = useState('');
   const [result, setResult] = useState(null);
@@ -409,6 +509,8 @@ const App = () => {
               </TabPanel>
             </Tabs>
           )}
+
+          <AlgoInsights algo={result.algo} />
         </Stack>
       ) : null}
     </Stack>

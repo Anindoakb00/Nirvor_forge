@@ -16,6 +16,33 @@ const errorResult = (error) => ({
   entities: [],
 });
 
+// Best-effort POST to an /api/algo/* endpoint. Algo insights are additive:
+// any failure (HTTP error, timeout, bad JSON) resolves to null here so the
+// triage result still renders and the panel shows a safe fallback instead.
+const fetchAlgo = async (baseUrl, path, body) => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body || {}),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const parsed = await response.json().catch(() => null);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+};
+
 // Calls POST /api/forge/triage on Nirvor_v_4. Always resolves with a structured
 // result ({ ok, entities, ... } or { ok: false, error, ... }) so the issue panel
 // can show an error instead of sitting on "Loading..." forever.
@@ -75,6 +102,36 @@ resolver.define('triagePrescription', async (req) => {
       return errorResult('Triage API returned an unexpected response.');
     }
     const entities = Array.isArray(body.entities) ? body.entities : [];
+
+    // DSA insights (v-0.0.2): interactions among matched generics, current
+    // outbreak signals, and the prioritised review queue. Every call is
+    // best-effort via fetchAlgo, so an algo outage never breaks triage.
+    const generics = [...new Set(entities
+      .filter((entity) => entity && entity.status === 'matched'
+        && typeof entity.generic_name === 'string'
+        && entity.generic_name.trim()
+        && entity.generic_name.trim().toLowerCase() !== 'unknown')
+      .map((entity) => entity.generic_name.trim()))];
+    const cases = entities.map((entity, index) => ({
+      id: (entity && typeof entity.input === 'string' && entity.input.trim())
+        || `line-${index + 1}`,
+      severity: entity && entity.status === 'matched' ? 'low' : 'high',
+      confidence: entity && typeof entity.confidence === 'number' ? entity.confidence : 0,
+      urgency: 'routine',
+      status: entity && entity.status ? entity.status : 'unknown',
+      generic_name: entity && typeof entity.generic_name === 'string'
+        ? entity.generic_name : 'unknown',
+    }));
+    const [interactions, outbreak, route] = await Promise.all([
+      generics.length
+        ? fetchAlgo(baseUrl, '/api/algo/interactions', { generics })
+        : Promise.resolve({ ok: true, conflicts: [], count: 0, checked: 0, unknown: [] }),
+      fetchAlgo(baseUrl, '/api/algo/outbreak', { top_k: 5, window_hours: 24 }),
+      cases.length
+        ? fetchAlgo(baseUrl, '/api/algo/route', { cases })
+        : Promise.resolve(null),
+    ]);
+
     return {
       ok: Boolean(body.ok),
       error: body.ok ? undefined : (body.error || 'Triage API reported an error.'),
@@ -82,6 +139,12 @@ resolver.define('triagePrescription', async (req) => {
       load_error: body.load_error,
       count: body.count ?? entities.length,
       entities,
+      algo: {
+        available: Boolean(interactions),
+        interactions: interactions || { conflicts: [], count: 0, checked: 0, unknown: [] },
+        signals: outbreak && Array.isArray(outbreak.signals) ? outbreak.signals : [],
+        queue: route && Array.isArray(route.queue) ? route.queue : [],
+      },
     };
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
