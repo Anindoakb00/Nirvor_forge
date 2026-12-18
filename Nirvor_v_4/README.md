@@ -59,3 +59,28 @@ structured `{ ok: false, error, entities: [] }` shape (HTTP 200), never a 422/50
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
+
+## DSA engine (`algo_engine/`, `/api/algo/*`)
+
+A CPU-only engine built from standard data structures. All domain data comes from `algo_engine/data/*.csv`.
+The Python code holds no drug names, ICD-10 codes or interaction rules, and a test enforces this.
+`algo_engine/data/PROVENANCE.md` lists every file, its origin and the current data gaps.
+
+| Endpoint | What it does | Core structure |
+|---|---|---|
+| `POST /api/algo/assess` | One call over triage `entities` (+ optional `icd10_codes`, `history`): verification gate, interactions, duplicate ingredients, ICD-10 links, referral routes, reasoned review queue, outbreak signals, provenance | all of the below |
+| `POST /api/algo/normalize` | `"Naproxen Sodium + Esomeprazole Magnesium (Oral)"` → `["naproxen", "esomeprazole"]`, route `oral` | token sets, O(L) |
+| `POST /api/algo/interactions` | Conflicts and duplicate ingredients across generics; BFS path between two drugs | adjacency list, BFS O(V+E) |
+| `POST /api/algo/outbreak` | Top-K spikes: count vs mean of `baseline_windows` earlier windows, Poisson p-value. Send `history` for stateless mode | deque + Counter + heap, O(N + U log K) |
+| `POST /api/algo/route` | Dijkstra referral route by specialty or `icd10_code`, urgency-weighted; review queue with `explain: true` reasons | heapq, O((V+E) log V) |
+| `GET /api/algo/autocomplete` | Brand/generic prefix search | trie, O(L) |
+| `GET /api/algo/health` | Component stats + data report (rows, missing columns, blank cells, fixture-only tables) | |
+
+Notes:
+- **Demo data.** `interaction_edges.csv`, `icd10_links.csv` and `care_network.csv` hold `fixture_demo` placeholder rows that are not
+  clinically sourced. Every finding carries its `dataset` and `source`, and `/assess` sets `provenance.contains_fixture_data`.
+  Replace these rows with a licensed, cited source by editing the CSVs only; no code change is needed.
+- **Unverified lines** (status other than `matched`) are never checked for interactions. They are listed in `skipped_unverified` and
+  ranked first for human review.
+- **Outbreak history.** The Jira panel keeps per-issue ICD-10 codes in Forge storage and sends them as `history`, because the
+  serverless backend keeps no memory between requests.

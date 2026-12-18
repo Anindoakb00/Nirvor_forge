@@ -1,105 +1,183 @@
 """Drug-interaction graph: adjacency list + BFS, CPU-only, no external APIs.
 
-Nodes are standardized generic names (see ``normalize_generic``). Edges are
-undirected drug-interaction facts stored in both directions, plus optional
-``icd10_code -> specialty/precaution`` edges kept in a separate map so drug
-BFS never mixes node types. Unknown or empty input never raises.
+Nodes are canonical ingredient keys produced by ``IngredientNormalizer``. The
+matcher's ``"Warfarin Sodium"`` and a CSV's ``"Warfarin"`` reach the same node,
+and ``"Clopidogrel + Aspirin"`` reaches two nodes. Edges are undirected and
+stored in both directions.
+
+Every edge comes from ``data/interaction_edges.csv`` and every ICD-10 link from
+``data/icd10_links.csv``, each tagged with its ``dataset`` (e.g. ``fixture_demo``)
+and ``source``. This module holds no clinical facts. Unknown or empty input
+never raises.
+
+Complexity, for n input generics with I ingredients in total:
+    check_interactions     O(I + sum of degrees of the present nodes), i.e. O(V + E) worst case
+    find_interaction_path  O(V + E) BFS
+    get_icd10_edges        O(1) hash lookups (exact code, then the code before the dot)
 """
 from __future__ import annotations
 
 from collections import deque
+from pathlib import Path
 from typing import Any
 
-_SEVERITY_RANK = {"high": 3, "moderate": 2, "low": 1}
+from .data_loader import TableStatus, load_rank_table, load_table
+from .normalizer import IngredientNormalizer, get_normalizer
 
 
 def normalize_generic(name: Any) -> str:
-    """Standardize a generic name for node lookup; non-strings become ''."""
+    """Whitespace/case normalisation only (kept for backward compatibility)."""
     if not isinstance(name, str):
         return ""
     return " ".join(name.strip().lower().replace("_", " ").split())
 
 
+def _icd10_candidates(code: str) -> list[str]:
+    """Exact code first, then the code before the dot (``E11.9`` -> ``E11``)."""
+    code = code.strip().upper()
+    if not code:
+        return []
+    out = [code]
+    head = code.split(".", 1)[0]
+    if head and head != code:
+        out.append(head)
+    return out
+
+
 class InteractionGraph:
     """Adjacency-list interaction graph: ``dict[str, list[dict]]``."""
 
-    def __init__(self) -> None:
+    def __init__(self, normalizer: IngredientNormalizer | None = None,
+                 severity_ranks: dict[str, int] | None = None) -> None:
+        self.normalizer = normalizer or IngredientNormalizer()
+        self.severity_ranks = severity_ranks or {}
         self.adjacency: dict[str, list[dict[str, Any]]] = {}
         self.icd10_edges: dict[str, list[dict[str, Any]]] = {}
         self._display: dict[str, str] = {}
+        self.status: list[TableStatus] = []
 
     # -- construction -----------------------------------------------------
+    def _key(self, name: Any) -> str:
+        key = self.normalizer.ingredient_key(name)
+        return key or normalize_generic(name)
+
     def _node(self, name: str) -> str:
-        key = normalize_generic(name)
+        key = self._key(name)
         if key and key not in self.adjacency:
             self.adjacency[key] = []
             self._display[key] = " ".join(name.strip().split()) or key
         return key
 
+    def _severity(self, severity: Any) -> str:
+        label = severity.strip().lower() if isinstance(severity, str) else ""
+        if self.severity_ranks:
+            return label if label in self.severity_ranks else "unknown"
+        return label or "unknown"
+
+    def severity_rank(self, severity: Any) -> int:
+        label = severity.strip().lower() if isinstance(severity, str) else ""
+        return int(self.severity_ranks.get(label, 0))
+
     def add_interaction(self, drug_a: str, drug_b: str, severity: str,
-                        explanation: str) -> None:
+                        explanation: str, dataset: str = "", source: str = "") -> None:
         a, b = self._node(drug_a), self._node(drug_b)
         if not a or not b or a == b:
             return
-        sev = severity.lower() if severity.lower() in _SEVERITY_RANK else "low"
+        sev = self._severity(severity)
         for src, dst in ((a, b), (b, a)):
             if not any(e["target"] == dst for e in self.adjacency[src]):
                 self.adjacency[src].append({
                     "target": dst, "edge_type": "drug_interaction",
-                    "severity": sev, "explanation": explanation})
+                    "severity": sev, "explanation": explanation,
+                    "dataset": dataset or "unlabelled", "source": source})
 
     def add_icd10_edge(self, icd10_code: str, target: str, edge_type: str,
-                       note: str = "") -> None:
+                       note: str = "", dataset: str = "", source: str = "") -> None:
         if not isinstance(icd10_code, str) or not icd10_code.strip():
             return
         code = icd10_code.strip().upper()
         self.icd10_edges.setdefault(code, []).append(
-            {"target": target, "edge_type": edge_type, "note": note})
+            {"target": target, "edge_type": edge_type, "note": note,
+             "dataset": dataset or "unlabelled", "source": source})
 
     def has_node(self, generic: Any) -> bool:
-        return normalize_generic(generic) in self.adjacency
+        return self._key(generic) in self.adjacency
 
     def display_name(self, key: str) -> str:
         return self._display.get(key, key)
 
     # -- queries ----------------------------------------------------------
     def check_interactions(self, generics: Any) -> dict[str, Any]:
-        """Flag conflicts among ``generics``; unknown/empty input is safe."""
+        """Flag conflicts and duplicate ingredients among ``generics``.
+
+        Each generic string is normalised into ingredients first, so combination
+        products and salt forms are covered. Returns:
+            conflicts   interaction edges between ingredients of the inputs
+            duplicates  ingredients that appear in two or more different inputs
+            ingredients per-input normalisation (ingredients, routes)
+            unknown     inputs with no ingredient in the graph
+        """
         if not isinstance(generics, (list, tuple)):
             generics = [generics] if generics else []
-        keys: list[str] = []
-        unknown: list[str] = []
+        inputs: list[str] = []
+        seen_inputs: set[str] = set()
         for item in generics:
-            key = normalize_generic(item)
-            if not key:
+            if not isinstance(item, str):
                 continue
-            if key not in self.adjacency:
-                unknown.append(item if isinstance(item, str) else str(item))
-            elif key not in keys:
-                keys.append(key)
+            text = " ".join(item.split())
+            if text and text.lower() not in seen_inputs:
+                seen_inputs.add(text.lower())
+                inputs.append(text)
+
+        owners: dict[str, list[str]] = {}  # ingredient -> inputs containing it
+        normalised: list[dict[str, Any]] = []
+        unknown: list[str] = []
+        for text in inputs:
+            norm = self.normalizer.normalize(text)
+            keys = norm.ingredients or [normalize_generic(text)]
+            normalised.append({**norm.as_dict(), "ingredients": keys,
+                               "in_graph": [k for k in keys if k in self.adjacency]})
+            for key in keys:
+                owners.setdefault(key, [])
+                if text not in owners[key]:
+                    owners[key].append(text)
+            if not any(k in self.adjacency for k in keys):
+                unknown.append(text)
+
+        present = [k for k in owners if k in self.adjacency]
+        order = {k: i for i, k in enumerate(present)}
         conflicts: list[dict[str, Any]] = []
-        seen: set[tuple[str, str]] = set()
-        for i, a in enumerate(keys):
-            for edge in self.adjacency.get(a, []):
+        for a in present:
+            for edge in self.adjacency[a]:
                 b = edge["target"]
-                if b not in keys or keys.index(b) <= i:
+                if b not in order or order[b] <= order[a]:
                     continue
-                pair = tuple(sorted((a, b)))
-                if pair in seen:
-                    continue
-                seen.add(pair)
+                inputs_a, inputs_b = owners[a], owners[b]
+                same_product = (len(inputs_a) == 1 and inputs_a == inputs_b)
                 conflicts.append({
                     "drug_a": self.display_name(a),
                     "drug_b": self.display_name(b),
                     "severity": edge["severity"],
-                    "explanation": edge["explanation"]})
-        conflicts.sort(key=lambda c: -_SEVERITY_RANK.get(c["severity"], 0))
+                    "severity_rank": self.severity_rank(edge["severity"]),
+                    "explanation": edge["explanation"],
+                    "inputs_a": inputs_a, "inputs_b": inputs_b,
+                    "same_product": same_product,
+                    "path": [self.display_name(a), self.display_name(b)],
+                    "dataset": edge["dataset"], "source": edge["source"]})
+        conflicts.sort(key=lambda c: (-c["severity_rank"], c["drug_a"], c["drug_b"]))
+
+        duplicates = [
+            {"ingredient": self.display_name(k) if k in self.adjacency else k,
+             "inputs": owners[k]}
+            for k in owners if len(owners[k]) > 1]
+
         return {"ok": True, "conflicts": conflicts, "count": len(conflicts),
-                "checked": len(keys), "unknown": unknown}
+                "checked": len(present), "unknown": unknown,
+                "duplicates": duplicates, "ingredients": normalised}
 
     def find_interaction_path(self, source: Any, target: Any) -> dict[str, Any]:
         """BFS shortest path between two generics; unknown nodes are safe."""
-        src, dst = normalize_generic(source), normalize_generic(target)
+        src, dst = self._key(source), self._key(target)
         empty = {"ok": True, "found": False, "path": [], "hops": 0, "edges": []}
         if not src or not dst or src not in self.adjacency or dst not in self.adjacency:
             return empty
@@ -108,7 +186,7 @@ class InteractionGraph:
                     "path": [self.display_name(src)], "hops": 0, "edges": []}
         queue: deque[str] = deque([src])
         parent: dict[str, tuple[str, dict[str, Any]] | None] = {src: None}
-        while queue:
+        while queue and dst not in parent:
             node = queue.popleft()
             for edge in self.adjacency.get(node, []):
                 nxt = edge["target"]
@@ -116,12 +194,8 @@ class InteractionGraph:
                     continue
                 parent[nxt] = (node, edge)
                 if nxt == dst:
-                    queue.clear()
                     break
                 queue.append(nxt)
-            else:
-                continue
-            break
         if dst not in parent:
             return empty
         path_keys, edges, cur = [], [], dst
@@ -131,7 +205,8 @@ class InteractionGraph:
             edges.append({"from": self.display_name(prev),
                           "to": self.display_name(cur),
                           "severity": edge["severity"],
-                          "explanation": edge["explanation"]})
+                          "explanation": edge["explanation"],
+                          "dataset": edge["dataset"]})
             cur = prev
         path_keys.append(src)
         path_keys.reverse()
@@ -141,66 +216,43 @@ class InteractionGraph:
                 "hops": len(edges), "edges": edges}
 
     def get_icd10_edges(self, icd10_code: Any) -> list[dict[str, Any]]:
+        """Links for a code: exact match first, else the code before the dot."""
         if not isinstance(icd10_code, str):
             return []
-        return list(self.icd10_edges.get(icd10_code.strip().upper(), []))
+        for candidate in _icd10_candidates(icd10_code):
+            if candidate in self.icd10_edges:
+                return [{**e, "matched_code": candidate}
+                        for e in self.icd10_edges[candidate]]
+        return []
 
-    def stats(self) -> dict[str, int]:
+    def stats(self) -> dict[str, Any]:
         edges = sum(len(v) for v in self.adjacency.values()) // 2
+        datasets: dict[str, int] = {}
+        for node, items in self.adjacency.items():
+            for e in items:
+                if node < e["target"]:
+                    datasets[e["dataset"]] = datasets.get(e["dataset"], 0) + 1
         return {"nodes": len(self.adjacency), "edges": edges,
-                "icd10_codes": len(self.icd10_edges)}
+                "icd10_codes": len(self.icd10_edges), "edge_datasets": datasets}
 
 
-_CURATED: list[tuple[str, str, str, str]] = [
-    ("Warfarin", "Aspirin", "high", "Combined anticoagulant/antiplatelet effect raises major bleeding risk."),
-    ("Warfarin", "Ibuprofen", "high", "NSAID plus warfarin raises GI bleeding risk and INR."),
-    ("Warfarin", "Diclofenac", "high", "NSAID plus warfarin raises GI bleeding risk."),
-    ("Warfarin", "Paracetamol", "moderate", "Regular paracetamol can potentiate warfarin and raise INR; monitor INR."),
-    ("Warfarin", "Ciprofloxacin", "moderate", "Ciprofloxacin can raise INR and bleeding risk with warfarin."),
-    ("Aspirin", "Ibuprofen", "moderate", "Ibuprofen can blunt aspirin's antiplatelet effect and add GI bleeding risk."),
-    ("Aspirin", "Clopidogrel", "high", "Dual antiplatelet therapy raises major bleeding risk."),
-    ("Clopidogrel", "Omeprazole", "moderate", "Omeprazole (CYP2C19) may reduce clopidogrel activation; consider pantoprazole."),
-    ("Methotrexate", "Ibuprofen", "high", "NSAIDs reduce methotrexate clearance and raise toxicity risk."),
-    ("Methotrexate", "Diclofenac", "high", "NSAIDs reduce methotrexate clearance and raise toxicity risk."),
-    ("Lithium", "Ibuprofen", "high", "NSAIDs can raise lithium levels and cause toxicity."),
-    ("Lithium", "Furosemide", "moderate", "Diuretics can raise lithium levels; monitor lithium and hydration."),
-    ("Spironolactone", "Lisinopril", "high", "ACE inhibitor plus potassium-sparing diuretic raises hyperkalemia risk."),
-    ("Enalapril", "Spironolactone", "high", "ACE inhibitor plus potassium-sparing diuretic raises hyperkalemia risk."),
-    ("Simvastatin", "Clarithromycin", "high", "Clarithromycin (CYP3A4) raises simvastatin levels and rhabdomyolysis risk."),
-    ("Simvastatin", "Amlodipine", "moderate", "Amlodipine raises simvastatin exposure; cap simvastatin dose."),
-    ("Tramadol", "Sertraline", "high", "Combined serotonergic effect raises serotonin syndrome and seizure risk."),
-    ("Tramadol", "Fluoxetine", "high", "Combined serotonergic effect raises serotonin syndrome and seizure risk."),
-    ("Sildenafil", "Isosorbide Mononitrate", "high", "Nitrate plus PDE5 inhibitor can cause severe hypotension."),
-    ("Metformin", "Ciprofloxacin", "moderate", "Ciprofloxacin can alter glucose control; monitor blood glucose with metformin."),
-    ("Amlodipine", "Clarithromycin", "moderate", "Clarithromycin can raise amlodipine levels and hypotension risk."),
-    ("Digoxin", "Furosemide", "moderate", "Loop-diuretic potassium/magnesium loss raises digoxin toxicity risk."),
-    ("Digoxin", "Amiodarone", "high", "Amiodarone raises digoxin levels; reduce digoxin dose and monitor."),
-    ("Theophylline", "Ciprofloxacin", "high", "Ciprofloxacin raises theophylline levels and toxicity risk."),
-    ("Carbamazepine", "Clarithromycin", "high", "Clarithromycin raises carbamazepine levels and toxicity risk."),
-]
-
-_ICD10_EDGES: list[tuple[str, str, str, str]] = [
-    ("I10", "Cardiology", "specialty", "Hypertension: cardiology review if uncontrolled."),
-    ("I10", "Warfarin", "precaution", "Review bleeding risk before anticoagulation."),
-    ("E11", "Endocrinology", "specialty", "Type 2 diabetes: endocrinology / diabetes clinic."),
-    ("E11", "Metformin", "precaution", "Check renal function before metformin."),
-    ("J45", "Pulmonology", "specialty", "Asthma: pulmonology if severe or uncontrolled."),
-    ("J18", "Pulmonology", "specialty", "Pneumonia: respiratory review; escalate if hypoxic."),
-    ("N18", "Nephrology", "specialty", "Chronic kidney disease: nephrology referral."),
-    ("N18", "Ibuprofen", "precaution", "Avoid NSAIDs in CKD where possible."),
-    ("N18", "Diclofenac", "precaution", "Avoid NSAIDs in CKD where possible."),
-    ("K21", "Gastroenterology", "specialty", "GERD: gastroenterology if alarm features."),
-    ("F32", "Psychiatry", "specialty", "Depressive episode: psychiatry / mental-health review."),
-    ("M54", "Orthopedics", "specialty", "Back pain: orthopedics/physio; red flags escalate."),
-]
-
-
-def build_default_graph() -> InteractionGraph:
-    graph = InteractionGraph()
-    for drug_a, drug_b, severity, explanation in _CURATED:
-        graph.add_interaction(drug_a, drug_b, severity, explanation)
-    for code, target, edge_type, note in _ICD10_EDGES:
-        graph.add_icd10_edge(code, target, edge_type, note)
+def build_default_graph(directory: Path | None = None) -> InteractionGraph:
+    """Graph from ``interaction_edges.csv`` + ``icd10_links.csv`` (never raises)."""
+    normalizer = (IngredientNormalizer.from_csv(directory) if directory
+                  else get_normalizer())
+    ranks, rank_status = load_rank_table("severity_levels", directory)
+    graph = InteractionGraph(normalizer, {k: int(v.get("rank", 0)) for k, v in ranks.items()})
+    edges, edge_status = load_table("interaction_edges", directory)
+    for row in edges:
+        graph.add_interaction(row["drug_a"], row["drug_b"], row["severity"],
+                              row["explanation"], row.get("dataset", ""),
+                              row.get("source", ""))
+    links, link_status = load_table("icd10_links", directory)
+    for row in links:
+        graph.add_icd10_edge(row["icd10_code"], row["target"], row["edge_type"],
+                             row.get("note", ""), row.get("dataset", ""),
+                             row.get("source", ""))
+    graph.status = [rank_status, edge_status, link_status]
     return graph
 
 

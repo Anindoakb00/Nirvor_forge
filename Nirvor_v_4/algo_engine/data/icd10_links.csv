@@ -1,0 +1,13 @@
+icd10_code,target,edge_type,note,dataset,source
+I10,Cardiology,specialty,Hypertension: cardiology review if uncontrolled.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+I10,Warfarin,precaution,Review bleeding risk before anticoagulation.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+E11,Endocrinology,specialty,Type 2 diabetes: endocrinology / diabetes clinic.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+E11,Metformin,precaution,Check renal function before metformin.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+J45,Pulmonology,specialty,Asthma: pulmonology if severe or uncontrolled.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+J18,Pulmonology,specialty,Pneumonia: respiratory review; escalate if hypoxic.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+N18,Nephrology,specialty,Chronic kidney disease: nephrology referral.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+N18,Ibuprofen,precaution,Avoid NSAIDs in CKD where possible.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+N18,Diclofenac,precaution,Avoid NSAIDs in CKD where possible.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+K21,Gastroenterology,specialty,GERD: gastroenterology if alarm features.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+F32,Psychiatry,specialty,Depressive episode: psychiatry / mental-health review.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed
+M54,Orthopedics,specialty,Back pain: orthopedics/physio; red flags escalate.,fixture_demo,pre-existing placeholder from algo_engine v-0.0.2; source unverified; not clinician-reviewed

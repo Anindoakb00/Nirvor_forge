@@ -26,6 +26,7 @@ include = ["app*", "algo_engine*"]
 
 [tool.setuptools.package-data]
 app = ["static/*"]
+algo_engine = ["data/*.csv", "data/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
