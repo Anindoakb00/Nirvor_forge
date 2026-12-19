@@ -1,0 +1,152 @@
+{
+  "description": "Acceptance cases for ml_engine/icd10_matcher.py, written as short clinical triage notes (a different style from the first-person training text). Written before the matcher was built and never used for tuning. A case is top-1 correct when the first code equals expected_code and top-3 correct when expected_code is among the first three. Test data only: the matcher never reads this file.",
+  "cases": [
+    {
+      "id": 1,
+      "category": "respiratory infection",
+      "query": "sore throat, stuffy nose, sinus pressure, cough, feeling run down",
+      "expected_code": "J00"
+    },
+    {
+      "id": 2,
+      "category": "dengue / viral fever",
+      "query": "high fever, body ache, headache, pain behind eyes, red skin rash",
+      "expected_code": "A90"
+    },
+    {
+      "id": 3,
+      "category": "UTI",
+      "query": "burning urination and lower abdominal pain, frequent urge to urinate",
+      "expected_code": "N39.0"
+    },
+    {
+      "id": 4,
+      "category": "GERD",
+      "query": "heartburn, acid coming up into the throat, worse when lying down",
+      "expected_code": "K21.9"
+    },
+    {
+      "id": 5,
+      "category": "migraine",
+      "query": "recurrent severe headache with blurred vision and nausea",
+      "expected_code": "G43.909"
+    },
+    {
+      "id": 6,
+      "category": "asthma",
+      "query": "wheezing, shortness of breath, chest tightness, cough with thick mucus",
+      "expected_code": "J45.909"
+    },
+    {
+      "id": 7,
+      "category": "diabetes",
+      "query": "excessive thirst, frequent urination, blurred vision, wound not healing",
+      "expected_code": "E11.9"
+    },
+    {
+      "id": 8,
+      "category": "hypertension",
+      "query": "persistent headache, dizziness, chest pain, lightheaded",
+      "expected_code": "I10"
+    },
+    {
+      "id": 9,
+      "category": "malaria",
+      "query": "high fever with shaking chills, heavy sweating, vomiting, muscle pain",
+      "expected_code": "B54"
+    },
+    {
+      "id": 10,
+      "category": "typhoid",
+      "query": "fever for a week worse at night, abdominal pain, constipation then diarrhea",
+      "expected_code": "A01.00"
+    },
+    {
+      "id": 11,
+      "category": "impetigo",
+      "query": "red sores around nose and mouth oozing yellow fluid",
+      "expected_code": "L01.00"
+    },
+    {
+      "id": 12,
+      "category": "jaundice",
+      "query": "yellow skin and eyes, dark urine, fatigue, weight loss",
+      "expected_code": "R17"
+    },
+    {
+      "id": 13,
+      "category": "pneumonia",
+      "query": "high fever, chills, cough with bloody sputum, chest pain, difficulty breathing, racing heart",
+      "expected_code": "J18.9"
+    },
+    {
+      "id": 14,
+      "category": "chicken pox",
+      "query": "itchy rash with small red bumps and blisters all over, mild fever, tired",
+      "expected_code": "B01.9"
+    },
+    {
+      "id": 15,
+      "category": "psoriasis",
+      "query": "thick scaly patches of skin, cracked painful palms, pitted nails",
+      "expected_code": "L40.9"
+    },
+    {
+      "id": 16,
+      "category": "skin allergy / drug reaction",
+      "query": "itchy skin rash and burning after starting a new medicine",
+      "expected_code": "T88.7XXA"
+    },
+    {
+      "id": 17,
+      "category": "allergic rhinitis",
+      "query": "sneezing, runny and blocked nose, watery itchy eyes",
+      "expected_code": "J30.9"
+    },
+    {
+      "id": 18,
+      "category": "varicose veins",
+      "query": "bulging painful veins in the legs, swollen calves",
+      "expected_code": "I83.819"
+    },
+    {
+      "id": 19,
+      "category": "arthritis",
+      "query": "swollen stiff joints, muscle weakness, painful to walk",
+      "expected_code": "M13.0"
+    },
+    {
+      "id": 20,
+      "category": "cervical spondylosis",
+      "query": "neck pain and back pain, numbness in arms and legs, poor balance",
+      "expected_code": "M47.812"
+    },
+    {
+      "id": 21,
+      "category": "peptic ulcer",
+      "query": "bloody stools, weakness, anaemia, upper stomach pain",
+      "expected_code": "K27.9"
+    },
+    {
+      "id": 22,
+      "category": "fungal skin infection",
+      "query": "itchy rash with discoloured patches of skin, scaly bumps",
+      "expected_code": "B36.9"
+    }
+  ],
+  "negative_description": "Inputs that are not symptom descriptions; each must return status 'unknown'.",
+  "negative_cases": [
+    "",
+    "   ",
+    "qxzvbwq zzkj",
+    "500 mg twice daily",
+    "i want to buy a new car tomorrow",
+    "the weather in dhaka is nice today",
+    "my phone screen is cracked",
+    "please send me the invoice",
+    "football match score",
+    "1234567890",
+    "book a table for two",
+    "please call the doctor tomorrow"
+  ]
+}

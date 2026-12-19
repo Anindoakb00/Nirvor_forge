@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import ForgeReconciler, {
   Badge,
-  Box,
   Button,
   ButtonGroup,
   DynamicTable,
@@ -324,46 +323,56 @@ const ConditionItem = ({ condition }) => {
   );
 };
 
-// DSA insights from /api/algo/assess (or the legacy endpoints), rendered below
-// the match results with UI Kit components only. A missing or failed algo
-// payload degrades to a warning banner and never hides the triage results above.
-const AlgoInsights = ({ algo }) => {
-  if (!algo || typeof algo !== 'object') {
-    return null;
-  }
+// Compact strip above the results: the four numbers a reviewer scans first.
+// Outbreak wording distinguishes "no history yet" from "tracked, no signals".
+const SummaryStrip = ({ matched, needsReview, highConflicts, signals, trackedCases }) => {
+  const list = asArray(signals);
+  const significant = list.filter((signal) => signal && signal.significant).length;
+  const outbreakText = list.length === 0
+    ? (numberOr(trackedCases, 0) > 0 ? 'Outbreak: tracked, no signals' : 'Outbreak: no history')
+    : `Outbreak: ${list.length} signal${list.length === 1 ? '' : 's'}${significant > 0 ? ` (${significant} significant)` : ''}`;
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Lozenge appearance="success">{`${matched} matched`}</Lozenge>
+      <Lozenge appearance="moved">{`${needsReview} needs review`}</Lozenge>
+      <Lozenge appearance={highConflicts > 0 ? 'removed' : 'success'}>
+        {`${highConflicts} high conflict${highConflicts === 1 ? '' : 's'}`}
+      </Lozenge>
+      <Lozenge appearance={significant > 0 ? 'removed' : 'default'}>
+        {outbreakText}
+      </Lozenge>
+    </Inline>
+  );
+};
+
+// Shown when the algo payload is missing or failed: one banner instead of
+// empty tabs. Triage matches above are unaffected.
+const AlgoUnavailable = () => (
+  <SectionMessage title="Algo insights unavailable" appearance="warning">
+    <Text>
+      The interaction, outbreak, and routing service did not answer. Medicine
+      matches above are unaffected. Check the Nirvor_v_4 deployment if this persists.
+    </Text>
+  </SectionMessage>
+);
+
+// Interactions, duplicates, unverified lines and the recommended review order.
+const InteractionsSection = ({ algo }) => {
   const interactions = algo.interactions && typeof algo.interactions === 'object'
     ? algo.interactions
     : {};
   const conflicts = asArray(interactions.conflicts);
   const duplicates = asArray(algo.duplicates);
-  const conditions = asArray(algo.conditions);
-  const signals = asArray(algo.signals);
   const queue = asArray(algo.queue);
   const skipped = asArray(algo.skipped);
-
-  if (algo.available !== true) {
-    return (
-      <Stack space="space.200">
-        <Heading as="h3">DSA insights</Heading>
-        <SectionMessage title="Algo insights unavailable" appearance="warning">
-          <Text>
-            The interaction, outbreak, and routing service did not answer. Medicine
-            matches above are unaffected. Check the Nirvor_v_4 deployment if this persists.
-          </Text>
-        </SectionMessage>
-      </Stack>
-    );
-  }
-
   return (
-    <Stack space="space.200">
-      <Inline space="space.100" alignBlock="center">
-        <Heading as="h3">DSA insights</Heading>
-        {algo.mode === 'legacy' ? <Lozenge appearance="moved">legacy API</Lozenge> : null}
-      </Inline>
-
-      <ProvenanceBanner provenance={algo.provenance} dataGaps={algo.dataGaps} />
-
+    <Stack space="space.150">
+      {algo.mode === 'legacy' ? (
+        <Inline space="space.050" alignBlock="center">
+          <Lozenge appearance="moved">legacy API</Lozenge>
+          <Text>Upgrade Nirvor_v_4 for the full assessment.</Text>
+        </Inline>
+      ) : null}
       {skipped.length > 0 ? (
         <Inline space="space.050" alignBlock="center">
           <Lozenge appearance="moved">{`${skipped.length} unverified`}</Lozenge>
@@ -372,7 +381,6 @@ const AlgoInsights = ({ algo }) => {
           </Text>
         </Inline>
       ) : null}
-
       {conflicts.length === 0 ? (
         <Inline space="space.050" alignBlock="center">
           <Lozenge appearance="success">No known drug conflicts</Lozenge>
@@ -390,7 +398,6 @@ const AlgoInsights = ({ algo }) => {
           </Stack>
         </SectionMessage>
       )}
-
       {duplicates.length > 0 ? (
         <SectionMessage title={`Same ingredient on several lines (${duplicates.length})`} appearance="warning">
           <Stack space="space.050">
@@ -402,40 +409,6 @@ const AlgoInsights = ({ algo }) => {
           </Stack>
         </SectionMessage>
       ) : null}
-
-      {conditions.length > 0 ? (
-        <Stack space="space.100">
-          <Heading as="h4">Conditions & referral routes</Heading>
-          {conditions.map((condition, index) => (
-            <ConditionItem key={`${condition && condition.icd10_code}-${index}`} condition={condition} />
-          ))}
-        </Stack>
-      ) : null}
-
-      <Stack space="space.100">
-        <Heading as="h4">Outbreak signals</Heading>
-        {signals.length === 0 ? (
-          <Text>
-            {numberOr(algo.trackedCases, 0) > 0
-              ? `No signals among ${algo.trackedCases} tracked cases.`
-              : 'No case history yet. Add ICD-10 codes to triage runs to start tracking.'}
-          </Text>
-        ) : signals.map((signal, index) => (
-          <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
-            <Lozenge appearance={signal && signal.significant ? 'removed' : (signal && signal.rising ? 'moved' : 'default')}>
-              {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
-            </Lozenge>
-            <Text>
-              {`${numberOr(signal && signal.count, 0)} cases in ${numberOr(signal && signal.window_hours, 24)}h`
-                + ` · baseline ${numberOr(signal && signal.baseline_count, 0)}`
-                + ` · spike ${numberOr(signal && signal.spike_ratio, 0)}x`
-                + ` · p ${formatPValue(signal && signal.p_value)}`}
-            </Text>
-            {signal && signal.significant ? <Lozenge appearance="removed">significant</Lozenge> : null}
-          </Inline>
-        ))}
-      </Stack>
-
       {queue.length > 0 ? (
         <Stack space="space.100">
           <Heading as="h4">Recommended review order</Heading>
@@ -461,6 +434,51 @@ const AlgoInsights = ({ algo }) => {
   );
 };
 
+// ICD-10 codes with their links and Dijkstra referral routes.
+const ConditionsSection = ({ algo }) => {
+  const conditions = asArray(algo.conditions);
+  if (conditions.length === 0) {
+    return <Text>No ICD-10 codes in this run — add codes above to see referral routes.</Text>;
+  }
+  return (
+    <Stack space="space.100">
+      {conditions.map((condition, index) => (
+        <ConditionItem key={`${condition && condition.icd10_code}-${index}`} condition={condition} />
+      ))}
+    </Stack>
+  );
+};
+
+// Provenance first (clinicians must see it), then outbreak signals.
+const OutbreakSection = ({ algo }) => {
+  const signals = asArray(algo.signals);
+  return (
+    <Stack space="space.150">
+      <ProvenanceBanner provenance={algo.provenance} dataGaps={algo.dataGaps} />
+      {signals.length === 0 ? (
+        <Text>
+          {numberOr(algo.trackedCases, 0) > 0
+            ? `No signals among ${algo.trackedCases} tracked cases.`
+            : 'No case history yet. Add ICD-10 codes to triage runs to start tracking.'}
+        </Text>
+      ) : signals.map((signal, index) => (
+        <Inline key={`${signal && signal.icd10_code}-${index}`} space="space.050" alignBlock="center">
+          <Lozenge appearance={signal && signal.significant ? 'removed' : (signal && signal.rising ? 'moved' : 'default')}>
+            {cleanValue(signal && signal.icd10_code) || 'Unknown code'}
+          </Lozenge>
+          <Text>
+            {`${numberOr(signal && signal.count, 0)} cases in ${numberOr(signal && signal.window_hours, 24)}h`
+              + ` · baseline ${numberOr(signal && signal.baseline_count, 0)}`
+              + ` · spike ${numberOr(signal && signal.spike_ratio, 0)}x`
+              + ` · p ${formatPValue(signal && signal.p_value)}`}
+          </Text>
+          {signal && signal.significant ? <Lozenge appearance="removed">significant</Lozenge> : null}
+        </Inline>
+      ))}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [prescriptionText, setPrescriptionText] = useState('');
   // Optional comma-separated ICD-10 codes (e.g. "A90, J18.9"). They drive the
@@ -470,6 +488,12 @@ const App = () => {
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedTab, setSelectedTab] = useState(0);
+  // Outer section tabs (Matches / Interactions / ICD-10 / Outbreak).
+  const [sectionTab, setSectionTab] = useState(0);
+  // Jira write-back state: separate spinner and feedback so triage results
+  // stay visible while the comment/labels request runs.
+  const [jiraLoading, setJiraLoading] = useState(false);
+  const [jiraFeedback, setJiraFeedback] = useState(null);
 
   // Every exit path clears the loading state: a failed resolver call must show
   // an error, never leave the panel sitting on a spinner.
@@ -477,6 +501,7 @@ const App = () => {
     setIsLoading(true);
     setError(null);
     setResult(null);
+    setJiraFeedback(null);
     try {
       const response = await invoke('triagePrescription', {
         text: prescriptionText,
@@ -488,6 +513,7 @@ const App = () => {
       }
       setResult({ ...response, entities: Array.isArray(response.entities) ? response.entities : [] });
       setSelectedTab(0);
+      setSectionTab(0);
     } catch (err) {
       const message = err && err.message ? err.message : String(err);
       setError(`Triage failed: ${message}. Is the Nirvor_v_4 API deployed and reachable?`);
@@ -508,13 +534,63 @@ const App = () => {
     setError(null);
     setIsLoading(false);
     setSelectedTab(0);
+    setSectionTab(0);
+    setJiraLoading(false);
+    setJiraFeedback(null);
   };
 
   const entities = result && Array.isArray(result.entities) ? result.entities : [];
   const indexedEntities = entities.map((entity, index) => ({ entity, index }));
   const matchedItems = indexedEntities.filter(({ entity }) => entity && entity.status === 'matched');
   const unknownItems = indexedEntities.filter(({ entity }) => !entity || entity.status !== 'matched');
-  const totalCount = result ? (result.count ?? entities.length) : 0;
+
+  // Derived numbers shared by the summary strip and the Jira audit comment.
+  const algo = result && typeof result.algo === 'object' && result.algo !== null ? result.algo : {};
+  const algoConflicts = asArray(algo.interactions && algo.interactions.conflicts);
+  const highConflicts = algoConflicts.filter((conflict) => conflict && conflict.severity === 'high');
+  const algoSignals = asArray(algo.signals);
+
+  // Posts the audit-log comment and merges risk labels on the current issue.
+  // The resolver derives the issue key from context; the summary below is the
+  // only payload, and it never re-runs triage or touches outbreak history.
+  const logToJira = async () => {
+    if (!result || isLoading || jiraLoading) {
+      return;
+    }
+    setJiraLoading(true);
+    setJiraFeedback(null);
+    try {
+      const response = await invoke('applyTriageToJira', {
+        summary: {
+          matched: matchedItems.map(({ entity }) => `${displayName(entity)} (${formatPercent(entity && entity.confidence)})`),
+          highConflicts: highConflicts.map((conflict) => (
+            `${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`
+          )),
+          unverified: unknownItems.map(({ entity }) => cleanValue(entity && entity.input) || 'line'),
+          conditions: asArray(algo.conditions).map((condition) => {
+            const referral = (condition && condition.referral) || {};
+            return `${cleanValue(condition && condition.icd10_code) || 'Unknown'} → ${cleanValue(referral.specialty) || 'no mapping'}`;
+          }),
+          demoData: Boolean(algo.provenance && algo.provenance.contains_fixture_data),
+          provenanceNotice: algo.provenance ? cleanValue(algo.provenance.notice) : null,
+        },
+      });
+      if (!response || response.ok !== true) {
+        setJiraFeedback({ type: 'error', text: (response && response.error) || 'The Jira update returned an unexpected response.' });
+        return;
+      }
+      const added = asArray(response.addedLabels);
+      const commentRef = response.commentId ? ` (comment ${response.commentId})` : '';
+      const labelRef = added.length > 0 ? ` Labels added: ${added.join(', ')}.` : ' No new labels needed.';
+      const warningRef = response.warning ? ` Note: ${response.warning}` : '';
+      setJiraFeedback({ type: 'success', text: `Logged to Jira${commentRef}.${labelRef}${warningRef}` });
+    } catch (err) {
+      const message = err && err.message ? err.message : String(err);
+      setJiraFeedback({ type: 'error', text: `Jira update failed: ${message}.` });
+    } finally {
+      setJiraLoading(false);
+    }
+  };
 
   const statusLozenge = isLoading ? (
     <Lozenge appearance="inprogress">Running</Lozenge>
@@ -578,12 +654,18 @@ const App = () => {
             <Button
               appearance="primary"
               onClick={runTriage}
-              isDisabled={isLoading || !prescriptionText.trim()}
+              isDisabled={isLoading || jiraLoading || !prescriptionText.trim()}
             >
               Run triage
             </Button>
-            <Button onClick={loadSample} isDisabled={isLoading}>
+            <Button onClick={loadSample} isDisabled={isLoading || jiraLoading}>
               Load sample
+            </Button>
+            <Button
+              onClick={logToJira}
+              isDisabled={!result || isLoading || jiraLoading}
+            >
+              Log to Jira
             </Button>
             <Button appearance="subtle" onClick={clearAll} isDisabled={isLoading && !prescriptionText}>
               Clear
@@ -595,12 +677,27 @@ const App = () => {
               <Text>Matching medicines…</Text>
             </Inline>
           ) : null}
+          {jiraLoading ? (
+            <Inline space="space.050" alignBlock="center">
+              <Spinner size="small" label="Logging to Jira" />
+              <Text>Logging to Jira…</Text>
+            </Inline>
+          ) : null}
         </Inline>
       </Stack>
 
       {error ? (
         <SectionMessage title="Triage unavailable" appearance="error">
           <Text>{error}</Text>
+        </SectionMessage>
+      ) : null}
+
+      {jiraFeedback ? (
+        <SectionMessage
+          title={jiraFeedback.type === 'success' ? 'Jira updated' : 'Jira update failed'}
+          appearance={jiraFeedback.type === 'success' ? 'confirmation' : 'error'}
+        >
+          <Text>{jiraFeedback.text}</Text>
         </SectionMessage>
       ) : null}
 
@@ -625,66 +722,67 @@ const App = () => {
 
       {result ? (
         <Stack space="space.200">
-          <Inline space="space.150" alignBlock="center">
-            <Box padding="space.150">
-              <Stack space="space.050">
-                <Text>Lines processed</Text>
-                <Inline space="space.050" alignBlock="center">
-                  <Badge appearance="primary">{totalCount}</Badge>
-                  <Text>total</Text>
-                </Inline>
-              </Stack>
-            </Box>
-            <Box padding="space.150">
-              <Stack space="space.050">
-                <Text>Matched</Text>
-                <Lozenge appearance="success">{`${matchedItems.length} matched`}</Lozenge>
-              </Stack>
-            </Box>
-            <Box padding="space.150">
-              <Stack space="space.050">
-                <Text>Needs review</Text>
-                <Lozenge appearance="moved">{`${unknownItems.length} needs review`}</Lozenge>
-              </Stack>
-            </Box>
-          </Inline>
+          <SummaryStrip
+            matched={matchedItems.length}
+            needsReview={unknownItems.length}
+            highConflicts={highConflicts.length}
+            signals={algoSignals}
+            trackedCases={algo.trackedCases}
+          />
 
-          {entities.length === 0 ? (
-            <SectionMessage title="No medicine lines recognised" appearance="warning">
-              <Text>
-                No medicine lines were recognised. Paste one medicine per line and run
-                triage again.
-              </Text>
-            </SectionMessage>
-          ) : (
-            <Tabs id="triage-results" selected={selectedTab} onChange={setSelectedTab}>
-              <TabList>
-                <Tab>{`All (${indexedEntities.length})`}</Tab>
-                <Tab>{`Matched (${matchedItems.length})`}</Tab>
-                <Tab>{`Needs Review (${unknownItems.length})`}</Tab>
-              </TabList>
-              <TabPanel>
-                <ResultsTable
-                  items={indexedEntities}
-                  emptyText="No results in this view."
-                />
-              </TabPanel>
-              <TabPanel>
-                <ResultsTable
-                  items={matchedItems}
-                  emptyText="No matched medicines in this run. Check the Needs Review tab."
-                />
-              </TabPanel>
-              <TabPanel>
-                <ResultsTable
-                  items={unknownItems}
-                  emptyText="Nothing needs review — every line matched confidently."
-                />
-              </TabPanel>
-            </Tabs>
-          )}
-
-          <AlgoInsights algo={result.algo} />
+          <Tabs id="triage-sections" selected={sectionTab} onChange={setSectionTab}>
+            <TabList>
+              <Tab>Matches</Tab>
+              <Tab>Interactions & Duplicates</Tab>
+              <Tab>ICD-10 & Routing</Tab>
+              <Tab>Outbreak / Provenance</Tab>
+            </TabList>
+            <TabPanel>
+              {entities.length === 0 ? (
+                <SectionMessage title="No medicine lines recognised" appearance="warning">
+                  <Text>
+                    No medicine lines were recognised. Paste one medicine per line and run
+                    triage again.
+                  </Text>
+                </SectionMessage>
+              ) : (
+                <Tabs id="triage-results" selected={selectedTab} onChange={setSelectedTab}>
+                  <TabList>
+                    <Tab>{`All (${indexedEntities.length})`}</Tab>
+                    <Tab>{`Matched (${matchedItems.length})`}</Tab>
+                    <Tab>{`Needs Review (${unknownItems.length})`}</Tab>
+                  </TabList>
+                  <TabPanel>
+                    <ResultsTable
+                      items={indexedEntities}
+                      emptyText="No results in this view."
+                    />
+                  </TabPanel>
+                  <TabPanel>
+                    <ResultsTable
+                      items={matchedItems}
+                      emptyText="No matched medicines in this run. Check the Needs Review tab."
+                    />
+                  </TabPanel>
+                  <TabPanel>
+                    <ResultsTable
+                      items={unknownItems}
+                      emptyText="Nothing needs review — every line matched confidently."
+                    />
+                  </TabPanel>
+                </Tabs>
+              )}
+            </TabPanel>
+            <TabPanel>
+              {algo.available === true ? <InteractionsSection algo={algo} /> : <AlgoUnavailable />}
+            </TabPanel>
+            <TabPanel>
+              {algo.available === true ? <ConditionsSection algo={algo} /> : <AlgoUnavailable />}
+            </TabPanel>
+            <TabPanel>
+              {algo.available === true ? <OutbreakSection algo={algo} /> : <AlgoUnavailable />}
+            </TabPanel>
+          </Tabs>
         </Stack>
       ) : null}
     </Stack>

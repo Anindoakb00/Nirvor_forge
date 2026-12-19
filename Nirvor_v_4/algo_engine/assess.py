@@ -7,7 +7,8 @@ Pipeline (each step is one of the engine's data structures):
     2. Normalise + interaction graph: conflicts and duplicate ingredients
        across the verified lines.
     3. ICD-10 links (hash lookup, falling back to the code before the dot) and a
-       Dijkstra referral route for each supplied code.
+       Dijkstra referral route for each supplied code (or, when no code was
+       supplied, an optional symptom-text prediction via the Module 2 matcher).
     4. Heap-ordered review queue. Each line's worst interaction severity raises
        its priority, and each line gets a ``reasons`` list.
     5. Stateless Poisson outbreak signals over caller-supplied history.
@@ -49,6 +50,39 @@ def _codes(payload: dict[str, Any]) -> list[str]:
         if code and code != "UNKNOWN" and code not in found:
             found.append(code)
     return found[:_MAX_CODES]
+
+
+def _predict_codes_from_symptoms(payload: dict[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
+    """Optional Module 2 fallback: predict codes when none were supplied.
+
+    Returns (codes, detail). Never raises and never changes explicit codes:
+    callers that pass icd10_codes keep exactly that behaviour.
+    """
+    for key in ("symptoms", "symptom_text", "text"):
+        raw = payload.get(key)
+        if isinstance(raw, list):
+            raw = ", ".join(str(t) for t in raw)
+        if isinstance(raw, str) and _text(raw):
+            text = raw
+            break
+    else:
+        return [], None
+    try:
+        from ml_engine.icd10_matcher import get_icd10_matcher
+    except Exception:
+        return [], None
+    try:
+        result = get_icd10_matcher().match(text, top_k=_MAX_CODES)
+    except Exception:
+        return [], None
+    if result.get("status") != "matched":
+        return [], {"status": result.get("status"), "reason": result.get("reason")}
+    ranked = [result["match"]] + list(result.get("alternatives", []))
+    codes = [c.get("icd10_code") for c in ranked
+             if isinstance(c, dict) and _text(c.get("icd10_code")).upper() != "UNKNOWN"]
+    detail: dict[str, Any] = {"status": "matched", "source": "icd10_matcher",
+                              "codes": codes[:_MAX_CODES]}
+    return codes[:_MAX_CODES], detail
 
 
 def assess(payload: Any, graph: InteractionGraph | None = None,
@@ -132,8 +166,13 @@ def assess(payload: Any, graph: InteractionGraph | None = None,
                 f"same ingredient on another line: {', '.join(shared)}"]
 
     start = _text(payload.get("start_node")) or "primary_care"
+    supplied = _codes(payload)
+    predicted_detail: dict[str, Any] | None = None
+    codes = supplied
+    if not codes:
+        codes, predicted_detail = _predict_codes_from_symptoms(payload)
     conditions = []
-    for code in _codes(payload):
+    for code in codes:
         conditions.append({
             "icd10_code": code,
             "links": graph.get_icd10_edges(code),
@@ -166,6 +205,7 @@ def assess(payload: Any, graph: InteractionGraph | None = None,
         "interactions": interactions,
         "duplicates": interactions["duplicates"],
         "conditions": conditions,
+        "icd10_predicted": predicted_detail,
         "queue": queue,
         "outbreak": outbreak,
         "provenance": {

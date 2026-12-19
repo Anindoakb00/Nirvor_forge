@@ -1,0 +1,96 @@
+term,canonical,kind
+pee,urination,lay_variant
+peeing,urination,lay_variant
+urinate,urination,lay_variant
+urinating,urination,lay_variant
+micturition,urination,medical_term
+dysuria,painful burning urination,medical_term
+polyuria,frequent urination,medical_term
+nocturia,frequent urination at night,medical_term
+hematuria,blood in urine,medical_term
+haematuria,blood in urine,medical_term
+pyrexia,fever,medical_term
+febrile,fever,medical_term
+high temperature,high fever,lay_variant
+temp,fever,abbreviation
+myalgia,muscle pain,medical_term
+arthralgia,joint pain,medical_term
+cephalgia,headache,medical_term
+cephalalgia,headache,medical_term
+retro-orbital pain,pain behind eyes,medical_term
+retroorbital pain,pain behind eyes,medical_term
+retro orbital pain,pain behind eyes,medical_term
+dyspnea,shortness of breath,medical_term
+dyspnoea,shortness of breath,medical_term
+sob,shortness of breath,abbreviation
+breathless,shortness of breath,lay_variant
+breathlessness,shortness of breath,lay_variant
+difficulty breathing,shortness of breath,lay_variant
+trouble breathing,shortness of breath,lay_variant
+emesis,vomiting,medical_term
+throwing up,vomiting,lay_variant
+throw up,vomiting,lay_variant
+threw up,vomiting,lay_variant
+nauseous,nausea,lay_variant
+nauseated,nausea,lay_variant
+pruritus,itching,medical_term
+pruritic,itching,medical_term
+itchy,itching,lay_variant
+hives,itchy skin rash,lay_variant
+urticaria,itchy skin rash,medical_term
+exanthem,rash,medical_term
+petechiae,small red spots,medical_term
+petechial,small red spots,medical_term
+erythema,redness,medical_term
+erythematous,redness,medical_term
+edema,swelling,medical_term
+oedema,swelling,medical_term
+icterus,yellow skin and eyes,medical_term
+jaundiced,yellow skin and eyes,lay_variant
+melena,black bloody stools,medical_term
+melaena,black bloody stools,medical_term
+hematochezia,bloody stools,medical_term
+hematemesis,vomiting blood,medical_term
+hemoptysis,coughing up blood,medical_term
+haemoptysis,coughing up blood,medical_term
+rhinorrhea,runny nose,medical_term
+rhinorrhoea,runny nose,medical_term
+coryza,runny nose,medical_term
+nasal congestion,stuffy nose,medical_term
+blocked nose,stuffy nose,lay_variant
+pharyngitis,sore throat,medical_term
+odynophagia,painful swallowing,medical_term
+diaphoresis,sweating,medical_term
+rigors,shaking chills,medical_term
+malaise,feeling unwell,medical_term
+lethargy,tired weak,medical_term
+lethargic,tired weak,lay_variant
+fatigue,tired,lay_variant
+anorexia,loss of appetite,medical_term
+dyspepsia,indigestion,medical_term
+pyrosis,heartburn,medical_term
+vertigo,dizziness,medical_term
+giddiness,dizziness,lay_variant
+giddy,dizzy,lay_variant
+syncope,fainting,medical_term
+palpitations,racing heart,lay_variant
+tachycardia,racing heart,medical_term
+polydipsia,excessive thirst,medical_term
+loose motion,diarrhea,lay_variant
+loose motions,diarrhea,lay_variant
+loose stools,diarrhea,lay_variant
+diarrhoea,diarrhea,lay_variant
+tummy,stomach,lay_variant
+belly,stomach,lay_variant
+abdomen,stomach,lay_variant
+abdominal,stomach,lay_variant
+epigastric,upper stomach,medical_term
+phlegm,mucus,lay_variant
+sputum,mucus,medical_term
+wheeze,wheezing,lay_variant
+wheezy,wheezing,lay_variant
+high bp,high blood pressure,abbreviation
+paresthesia,numbness tingling,medical_term
+paraesthesia,numbness tingling,medical_term
+pins and needles,numbness tingling,lay_variant
+photophobia,sensitive to light,medical_term

@@ -9,8 +9,10 @@ description = "Nirvor prescription matcher and triage handler (ML engine for Nir
 requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.0",
+    "numpy>=1.24",
     "rapidfuzz>=3.0",
     "metaphone>=0.6",
+    "scikit-learn>=1.2",
 ]
 
 [project.optional-dependencies]

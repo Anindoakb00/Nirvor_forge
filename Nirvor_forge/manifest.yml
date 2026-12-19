@@ -21,6 +21,10 @@ permissions:
   scopes:
     # Forge Key-Value Storage: per-issue ICD-10 history for outbreak signals.
     - storage:app
+    # Jira writes: applyTriageToJira posts an audit-log comment and merges
+    # risk labels without touching other fields. Adding a scope requires
+    # redeploy + `forge install --upgrade` (see README).
+    - write:jira-work
 app:
   runtime:
     name: nodejs24.x

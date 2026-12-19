@@ -24,8 +24,8 @@ source database's name), with `source` citing the source and its licence.
 | File | Required columns | Optional columns | Origin | Status |
 |---|---|---|---|---|
 | `interaction_edges.csv` | drug_a, drug_b, severity, explanation | dataset, source | 25 pairs moved unchanged from the old `_CURATED` list in `interaction_graph.py` | **fixture_demo**: replace with a licensed, cited interaction source |
-| `icd10_links.csv` | icd10_code, target, edge_type | note, dataset, source | 12 links moved unchanged from the old `_ICD10_EDGES` list | **fixture_demo**. Codes are 3-character categories (`E11`, `N18`, …); lookups fall back from `E11.9` to `E11` |
-| `icd10_specialties.csv` | icd10_code, specialty | condition, urgency, source | Copied from `icd10_crosswalk.csv` (ML Module 2, 22 codes) | `urgency` is **blank for all 22 rows** because none has been supplied. Routing falls back to `routine` and reports `urgency_source` |
+| `icd10_links.csv` | icd10_code, target, edge_type | note, dataset, source | 12 links moved unchanged from the old `_ICD10_EDGES` list | **fixture_demo**. Codes are 3-character categories (`E11`, `N18`, …); lookups fall back from `E11.9` to `E11`. `N18`, `F32`, `M54` are **orphan codes**: not in the Module 2 matcher set of 22 codes (see gaps §2); kept for demo routing only, never returned as matcher output |
+| `icd10_specialties.csv` | icd10_code, specialty | condition, urgency, source | Copied from `icd10_crosswalk.csv` (ML Module 2, 22 codes) | `urgency` triage bands (`critical`/`urgent`/`routine`) supplied for routing/queue demo; `route_for_icd10` reports `urgency_source` as `icd10_specialties.csv` |
 | `care_network.csv` | source, target, cost | label, cost_class, dataset | The old `build_default_router()` graph, with specialty nodes for the union of the old list and the crosswalk's 13 specialties | **fixture_demo** costs (structural demo values, not measured travel or wait times) |
 | `urgency_levels.csv` | label, rank, emergency_entry_multiplier, elective_multiplier | | The old hardcoded urgency table and cost multipliers in `routing_solver.py`, unchanged | Engine configuration |
 | `severity_levels.csv` | label, rank | | The old hardcoded severity table, unchanged | Engine configuration |
@@ -36,11 +36,17 @@ source database's name), with `source` citing the source and its licence.
 ## Known data gaps (as of this version)
 
 1. No clinically sourced interaction data: all 25 edges are `fixture_demo`.
-2. No clinically sourced ICD-10 links: all 12 links are `fixture_demo`, and 7
-   of the 8 codes are outside the matcher's 22-code set (`I10` is the only
-   overlap). `E11.9`, `J45.909`, `J18.9` and `K21.9` match their category rows
-   through the fallback to the code before the dot.
-3. `icd10_specialties.csv` has no `urgency` values.
+2. No clinically sourced ICD-10 links: all 12 links are `fixture_demo`.
+   Orphan codes with no matcher output: `N18` (3 nephrology/precaution rows),
+   `F32` (1 psychiatry row) and `M54` (1 orthopedics row) are outside the
+   Module 2 matcher's 22-code set and are documented here as unmapped; they
+   remain only so legacy demo routes still resolve. Overlaps that do resolve:
+   `I10` exactly, plus `E11.9`, `J45.909`, `J18.9` and `K21.9` through the
+   fallback to the code before the dot.
+3. `icd10_specialties.csv` now carries demo `urgency` triage bands
+   (`critical`/`urgent`/`routine`) so Dijkstra costs and queue ranking
+   differentiate priority; the bands are routing-demo values, not clinical
+   guidance.
 4. Care-network costs are demo values.
 
 Filling any gap needs only CSV edits. The schema and integrity tests check the
