@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import { fetch } from '@forge/api';
+import api, { fetch } from '@forge/api';
 import { kvs } from '@forge/kvs';
 
 const resolver = new Resolver();
@@ -257,6 +257,182 @@ resolver.define('triagePrescription', async (req) => {
       clearTimeout(timeoutId);
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// Jira write-back (applyTriageToJira)
+//
+// Posts a concise audit-log comment on the issue and merges non-destructive
+// risk labels. Called from the panel's "Log to Jira" button with a summary
+// the frontend builds from the last triage result, so this action never
+// re-runs triage and never touches the outbreak history (no double-counting:
+// only triagePrescription writes `nirvor-outbreak-history-v1`).
+//
+// Auth model: the write goes out asApp() so the comment reads as an app
+// audit entry. The issue GET below doubles as the authorization check: an
+// inaccessible or missing issue returns { ok: false } before anything is
+// written. Requires the `write:jira-work` scope (manifest), hence a redeploy
+// plus `forge install --upgrade` after this ships.
+// ---------------------------------------------------------------------------
+
+// Risk labels applied by applyTriageToJira. Kept in one place so the comment
+// text and the labels it describes cannot drift apart.
+const LABEL_NEEDS_REVIEW = 'needs-pharmacist-review';
+const LABEL_INTERACTION_HIGH = 'interaction-high';
+
+// One ADF paragraph node; keeps the comment builder below readable.
+const adfParagraph = (text) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: String(text) }],
+});
+
+// Builds the concise audit-log comment from the frontend summary. Truncates
+// each list so a large triage run cannot produce an oversized comment.
+const buildAuditComment = (summary) => {
+  const lines = ['Nirvor triage audit log (demo reference data — verify before clinical use).'];
+  const matched = Array.isArray(summary.matched) ? summary.matched : [];
+  if (matched.length > 0) {
+    const names = matched.slice(0, 10).map((item) => String(item));
+    lines.push(`Matched (${matched.length}): ${names.join('; ')}${matched.length > 10 ? ' …' : ''}`);
+  } else {
+    lines.push('Matched: none.');
+  }
+  const conflicts = Array.isArray(summary.highConflicts) ? summary.highConflicts : [];
+  if (conflicts.length > 0) {
+    const names = conflicts.slice(0, 5).map((item) => String(item));
+    lines.push(`High-severity interactions (${conflicts.length}): ${names.join('; ')}${conflicts.length > 5 ? ' …' : ''}`);
+  } else {
+    lines.push('High-severity interactions: none.');
+  }
+  const unverified = Array.isArray(summary.unverified) ? summary.unverified : [];
+  if (unverified.length > 0) {
+    const names = unverified.slice(0, 10).map((item) => String(item));
+    lines.push(`Unverified lines (${unverified.length}): ${names.join('; ')}${unverified.length > 10 ? ' …' : ''}`);
+  } else {
+    lines.push('Unverified lines: none.');
+  }
+  const conditions = Array.isArray(summary.conditions) ? summary.conditions : [];
+  if (conditions.length > 0) {
+    const names = conditions.slice(0, 5).map((item) => String(item));
+    lines.push(`ICD-10 / routing (${conditions.length}): ${names.join('; ')}${conditions.length > 5 ? ' …' : ''}`);
+  } else {
+    lines.push('ICD-10 / routing: none supplied.');
+  }
+  if (summary.demoData) {
+    lines.push('Provenance: findings include fixture_demo placeholder data (not clinically sourced).');
+  } else if (summary.provenanceNotice) {
+    lines.push(`Provenance: ${String(summary.provenanceNotice).slice(0, 200)}`);
+  }
+  return {
+    version: 1,
+    type: 'doc',
+    content: lines.map(adfParagraph),
+  };
+};
+
+// Small wrapper around requestJira: parses JSON safely and surfaces HTTP
+// failures as { ok: false } shapes instead of throwing to the caller.
+const callJira = async (path, options) => {
+  let response;
+  try {
+    response = await api.asApp().requestJira(path, options);
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    return { ok: false, error: `Jira request failed (${message}).` };
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const detail = body && (body.errorMessages || body.message)
+      ? `: ${(Array.isArray(body.errorMessages) ? body.errorMessages.join(' ') : body.message)}`.slice(0, 200)
+      : '';
+    return { ok: false, error: `Jira API returned HTTP ${response.status}${detail}` };
+  }
+  return { ok: true, status: response.status, body };
+};
+
+// Reads the issue key from the explicit payload first, then the function
+// context (issue panel invocations carry extension.issue.key).
+const resolveIssueKey = (req) => {
+  const direct = req.payload && typeof req.payload.issueKey === 'string'
+    ? req.payload.issueKey.trim()
+    : '';
+  if (direct) {
+    return direct;
+  }
+  const fromContext = req.context && req.context.extension && req.context.extension.issue
+    ? req.context.extension.issue.key
+    : null;
+  return typeof fromContext === 'string' && fromContext.trim() ? fromContext.trim() : null;
+};
+
+resolver.define('applyTriageToJira', async (req) => {
+  const issueKey = resolveIssueKey(req);
+  if (!issueKey) {
+    return { ok: false, error: 'No Jira issue found. Open the panel on an issue, then try again.' };
+  }
+  const summary = req.payload && typeof req.payload.summary === 'object' && req.payload.summary !== null
+    ? req.payload.summary
+    : {};
+
+  // Comment first: the audit trail is the primary record.
+  const comment = await callJira(`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ body: buildAuditComment(summary) }),
+  });
+  if (!comment.ok) {
+    return { ok: false, error: comment.error };
+  }
+
+  // Labels second: read first so existing labels survive (merge, never wipe).
+  // This GET also proves the app can see the issue before writing fields.
+  const fetched = await callJira(`/rest/api/3/issue/${issueKey}?fields=labels`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (!fetched.ok) {
+    return { ok: true, warning: `Comment posted, but labels could not be read (${fetched.error}).`, commentId: comment.body && comment.body.id ? comment.body.id : null, labels: [] };
+  }
+  const existing = fetched.body && fetched.body.fields && Array.isArray(fetched.body.fields.labels)
+    ? fetched.body.fields.labels.filter((label) => typeof label === 'string')
+    : [];
+  const unverified = Array.isArray(summary.unverified) ? summary.unverified.length : 0;
+  const highConflicts = Array.isArray(summary.highConflicts) ? summary.highConflicts.length : 0;
+  const wanted = [];
+  if (unverified > 0) {
+    wanted.push(LABEL_NEEDS_REVIEW);
+  }
+  if (highConflicts > 0) {
+    wanted.push(LABEL_INTERACTION_HIGH);
+  }
+  const merged = [...existing];
+  wanted.forEach((label) => {
+    if (!merged.includes(label)) {
+      merged.push(label);
+    }
+  });
+  const added = wanted.filter((label) => !existing.includes(label));
+  if (added.length > 0) {
+    const updated = await callJira(`/rest/api/3/issue/${issueKey}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ fields: { labels: merged } }),
+    });
+    if (!updated.ok) {
+      return { ok: true, warning: `Comment posted, but labels could not be updated (${updated.error}).`, commentId: comment.body && comment.body.id ? comment.body.id : null, labels: existing };
+    }
+  }
+  return {
+    ok: true,
+    commentId: comment.body && comment.body.id ? comment.body.id : null,
+    labels: merged,
+    addedLabels: added,
+  };
 });
 
 export const handler = resolver.getDefinitions();

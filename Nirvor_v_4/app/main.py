@@ -59,6 +59,16 @@ except Exception as exc:  # missing engine/deps must not stop the API from booti
     handle_triage_request = None  # type: ignore[assignment]
     _IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
 
+try:
+    from ml_engine.icd10_matcher import get_icd10_matcher
+    from ml_engine.triage_handler import handle_icd10_request
+
+    _ICD10_IMPORT_ERROR: str | None = None
+except Exception as exc:  # Module 2 is optional: triage must boot without sklearn
+    get_icd10_matcher = None  # type: ignore[assignment]
+    handle_icd10_request = None  # type: ignore[assignment]
+    _ICD10_IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
+
 from fastapi import Body, FastAPI  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
@@ -108,14 +118,31 @@ def healthz() -> dict[str, Any]:
 @app.get("/api/forge/health")
 def forge_health() -> dict[str, Any]:
     if _IMPORT_ERROR or get_matcher is None:
-        return {"ready": False, "load_error": _IMPORT_ERROR, "rows": 0, "ml_root": str(ML_ROOT)}
-    try:
-        matcher = get_matcher()
-    except Exception as exc:  # readiness probe must never 500
-        return {"ready": False, "load_error": f"{type(exc).__name__}: {exc}",
-                "rows": 0, "ml_root": str(ML_ROOT)}
-    return {"ready": matcher.ready, "load_error": matcher.load_error,
-            "rows": len(matcher.meds) if matcher.ready else 0, "ml_root": str(ML_ROOT)}
+        body: dict[str, Any] = {"ready": False, "load_error": _IMPORT_ERROR, "rows": 0,
+                                "ml_root": str(ML_ROOT)}
+    else:
+        try:
+            matcher = get_matcher()
+        except Exception as exc:  # readiness probe must never 500
+            body = {"ready": False, "load_error": f"{type(exc).__name__}: {exc}",
+                    "rows": 0, "ml_root": str(ML_ROOT)}
+        else:
+            body = {"ready": matcher.ready, "load_error": matcher.load_error,
+                    "rows": len(matcher.meds) if matcher.ready else 0, "ml_root": str(ML_ROOT)}
+    if _ICD10_IMPORT_ERROR or get_icd10_matcher is None:
+        body.update({"icd10_ready": False, "icd10_load_error": _ICD10_IMPORT_ERROR,
+                     "icd10_codes": 0})
+    else:
+        try:
+            icd10 = get_icd10_matcher()
+        except Exception as exc:  # readiness probe must never 500
+            body.update({"icd10_ready": False,
+                         "icd10_load_error": f"{type(exc).__name__}: {exc}",
+                         "icd10_codes": 0})
+        else:
+            body.update({"icd10_ready": icd10.ready, "icd10_load_error": icd10.load_error,
+                         "icd10_codes": len(icd10.codes) if icd10.ready else 0})
+    return body
 
 
 @app.post("/api/forge/triage")
@@ -136,6 +163,29 @@ def forge_triage(payload: Any = Body(...)) -> dict[str, Any]:
             ready = False
         return {"ok": False, "error": "triage failed",
                 "matcher_ready": ready, "count": 0, "entities": []}
+
+
+@app.post("/api/forge/icd10")
+def forge_icd10(payload: Any = Body(...)) -> dict[str, Any]:
+    """Match symptom text to ICD-10 codes. Optional-degrade when Module 2 is unavailable."""
+    if _ICD10_IMPORT_ERROR or handle_icd10_request is None:
+        return {"ok": False, "error": f"ICD-10 engine unavailable ({_ICD10_IMPORT_ERROR})",
+                "matcher_ready": False, "load_error": _ICD10_IMPORT_ERROR,
+                "status": "unknown", "count": 0, "codes": []}
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "body must be a JSON object",
+                "matcher_ready": False, "load_error": None,
+                "status": "unknown", "count": 0, "codes": []}
+    try:
+        return handle_icd10_request(payload)
+    except Exception:  # last-resort guard: structured fallback, never leak internals
+        try:
+            ready = bool(get_icd10_matcher and get_icd10_matcher().ready)
+        except Exception:
+            ready = False
+        return {"ok": False, "error": "icd10 matching failed",
+                "matcher_ready": ready, "load_error": None,
+                "status": "unknown", "count": 0, "codes": []}
 
 
 # Mounted last so it never shadows /healthz or /api/* routes above.

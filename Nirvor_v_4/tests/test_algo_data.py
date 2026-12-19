@@ -103,8 +103,23 @@ def test_missing_file_and_missing_columns_are_reported_not_raised(tmp_path):
 
 def test_data_report_lists_known_gaps():
     gaps = data_report()["gaps"]
-    assert any("urgency" in g and "icd10_specialties.csv" in g for g in gaps)
+    # urgency bands are now populated, so no blank-urgency gap may remain ...
+    assert not any("urgency" in g and "icd10_specialties.csv" in g for g in gaps)
+    # ... while the known fixture_demo placeholders are still reported.
     assert any("interaction_edges.csv" in g and "fixture_demo" in g for g in gaps)
+    assert any("icd10_links.csv" in g and "fixture_demo" in g for g in gaps)
+
+
+def test_orphan_icd10_link_codes_are_documented_as_unmapped():
+    ours = {r["icd10_code"] for r in _rows("icd10_specialties")}
+    link_codes = {r["icd10_code"] for r in _rows("icd10_links")}
+    orphans = sorted(lc for lc in link_codes
+                     if not any(sc == lc or sc.startswith(lc) for sc in ours))
+    assert set(orphans) == {"N18", "F32", "M54"}
+    provenance = (DATA_DIR / "PROVENANCE.md").read_text(encoding="utf-8")
+    assert "unmapped" in provenance.lower()
+    for code in ("N18", "F32", "M54"):
+        assert code in provenance
 
 
 def test_every_data_row_is_labelled():
@@ -297,10 +312,26 @@ def test_route_steps_sum_to_total_and_urgency_changes_cost():
 def test_route_for_icd10_reports_urgency_source():
     router = build_default_router()
     code = _rows("icd10_specialties")[0]["icd10_code"]
-    assert router.route_for_icd10(code)["urgency_source"].startswith("default")
+    assert router.route_for_icd10(code)["urgency_source"] == "icd10_specialties.csv"
     assert router.route_for_icd10(code, urgency="urgent")["urgency_source"] == "request"
     assert router.route_for_icd10("Q99.99")["found"] is False
     assert router.route_for_icd10(None)["found"] is False  # type: ignore[arg-type]
+
+
+def test_urgency_bands_differentiate_routing_and_queue():
+    router = build_default_router()
+    critical = next(r for r in _rows("icd10_specialties") if r["urgency"] == "critical")
+    routine = next(r for r in _rows("icd10_specialties") if r["urgency"] == "routine")
+    critical_route = router.route_for_icd10(critical["icd10_code"])
+    routine_route = router.route_for_icd10(routine["icd10_code"])
+    assert critical_route["found"] and routine_route["found"]
+    assert critical_route["urgency"] == "critical" and routine_route["urgency"] == "routine"
+    assert critical_route["total_cost"] != routine_route["total_cost"]
+    ranked = rank_triage_queue([
+        {"id": "routine-case", "severity": "low", "confidence": 0.9, "urgency": "routine"},
+        {"id": "critical-case", "severity": "low", "confidence": 0.9, "urgency": "critical"},
+    ])
+    assert [c["id"] for c in ranked] == ["critical-case", "routine-case"]
 
 
 def test_queue_interaction_severity_raises_priority_with_reasons():
@@ -387,6 +418,16 @@ def test_assess_bad_and_empty_payloads():
     assert empty["ok"] and empty["queue"] == [] and empty["outbreak"] is None
     junk = assess({"entities": "nope", "icd10_codes": 5, "history": "x"})
     assert junk["ok"] and junk["verified_count"] == 0
+
+
+def test_assess_symptom_text_falls_back_to_icd10_prediction():
+    result = assess({"entities": [], "symptoms": "fever, dry cough, shortness of breath"})
+    assert result["ok"] and result["conditions"]
+    assert result["icd10_predicted"] and result["icd10_predicted"]["status"] == "matched"
+    explicit = assess({"entities": [], "icd10_codes": ["I10"],
+                       "symptoms": "fever, dry cough, shortness of breath"})
+    assert [c["icd10_code"] for c in explicit["conditions"]] == ["I10"]
+    assert explicit["icd10_predicted"] is None
 
 
 def test_api_assess_normalize_outbreak_route_health():

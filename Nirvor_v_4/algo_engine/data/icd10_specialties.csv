@@ -1,23 +1,23 @@
 icd10_code,condition,specialty,urgency,source
-J30.9,allergy,Allergy & Immunology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-M13.0,arthritis,Rheumatology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-J45.909,bronchial asthma,Pulmonology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-M47.812,cervical spondylosis,Orthopedics,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-B01.9,chicken pox,Infectious Disease,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-J00,common cold,Internal Medicine,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-A90,dengue,Infectious Disease,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-E11.9,diabetes,Endocrinology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-T88.7XXA,drug reaction,Internal Medicine,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-B36.9,fungal infection,Dermatology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-K21.9,gastroesophageal reflux disease,Gastroenterology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-I10,hypertension,Cardiology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-L01.00,impetigo,Dermatology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-R17,jaundice,Gastroenterology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-B54,malaria,Infectious Disease,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-G43.909,migraine,Neurology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-K27.9,peptic ulcer disease,Gastroenterology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-J18.9,pneumonia,Pulmonology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-L40.9,psoriasis,Dermatology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-A01.00,typhoid,Infectious Disease,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-N39.0,urinary tract infection,Urology,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
-I83.819,varicose veins,Vascular Surgery,,"icd10_crosswalk.csv (ML Module 2, Urbana); urgency not yet supplied"
+J30.9,allergy,Allergy & Immunology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+M13.0,arthritis,Rheumatology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+J45.909,bronchial asthma,Pulmonology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+M47.812,cervical spondylosis,Orthopedics,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+B01.9,chicken pox,Infectious Disease,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+J00,common cold,Internal Medicine,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+A90,dengue,Infectious Disease,critical,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+E11.9,diabetes,Endocrinology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+T88.7XXA,drug reaction,Internal Medicine,critical,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+B36.9,fungal infection,Dermatology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+K21.9,gastroesophageal reflux disease,Gastroenterology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+I10,hypertension,Cardiology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+L01.00,impetigo,Dermatology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+R17,jaundice,Gastroenterology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+B54,malaria,Infectious Disease,critical,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+G43.909,migraine,Neurology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+K27.9,peptic ulcer disease,Gastroenterology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+J18.9,pneumonia,Pulmonology,critical,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+L40.9,psoriasis,Dermatology,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+A01.00,typhoid,Infectious Disease,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+N39.0,urinary tract infection,Urology,urgent,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo
+I83.819,varicose veins,Vascular Surgery,routine,icd10_crosswalk.csv (ML Module 2 Urbana); urgency triage band for routing demo

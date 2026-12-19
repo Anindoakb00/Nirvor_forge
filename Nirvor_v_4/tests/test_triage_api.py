@@ -80,3 +80,32 @@ def test_triage_top_k_is_clamped():
     assert resp.status_code == 200
     assert resp.json()["ok"] is True
     assert len(resp.json()["entities"][0]["alternatives"]) <= 9
+
+
+def test_forge_health_reports_icd10_ready():
+    body = client.get("/api/forge/health").json()
+    assert body["icd10_ready"] is True, body
+    assert body["icd10_codes"] == 22
+
+
+def test_forge_icd10_matched_with_confidence():
+    resp = client.post("/api/forge/icd10",
+                       json={"symptoms": "fever, dry cough, shortness of breath", "top_k": 3})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ok"] is True and body["matcher_ready"] is True and body["count"] == 3
+    assert body["status"] == "matched"
+    assert body["codes"][0]["icd10_code"] != "unknown"
+    assert 0.0 < body["codes"][0]["confidence"] <= 1.0
+
+
+def test_forge_icd10_bad_payloads_return_structured_errors_not_500():
+    for payload in ({"symptoms": 42}, ["not", "an", "object"]):
+        resp = client.post("/api/forge/icd10", json=payload)
+        assert resp.status_code == 200, payload
+        body = resp.json()
+        assert body["ok"] is False and body["codes"] == [] and body["count"] == 0
+    for payload in ({"wrong": 1}, {"symptoms": ""}, {}):
+        body = client.post("/api/forge/icd10", json=payload).json()
+        assert body["ok"] is True and body["status"] == "unknown"
+        assert body["codes"] and body["codes"][0]["icd10_code"] == "unknown"

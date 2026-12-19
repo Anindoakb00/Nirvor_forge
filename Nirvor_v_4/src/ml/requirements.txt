@@ -1,6 +1,8 @@
 pandas>=2.0
+numpy>=1.24
 rapidfuzz>=3.0
 metaphone>=0.6
+scikit-learn>=1.2
 # optional: only needed for the bundled FastAPI app / Nirvor_v_4 service
 fastapi>=0.110
 uvicorn[standard]>=0.29
