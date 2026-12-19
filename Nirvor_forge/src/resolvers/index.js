@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import api, { fetch } from '@forge/api';
+import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 
 const resolver = new Resolver();
@@ -117,7 +117,7 @@ const legacyAlgoInsights = async (baseUrl, entities) => {
     generic_name: entity && typeof entity.generic_name === 'string'
       ? entity.generic_name : 'unknown',
   }));
-  const [interactions, outbreak, route] = await Promise.all([
+  const [interactions, outbreak, routeResult] = await Promise.all([
     generics.length
       ? fetchAlgo(baseUrl, '/api/algo/interactions', { generics })
       : Promise.resolve({ ok: true, conflicts: [], count: 0, checked: 0, unknown: [] }),
@@ -133,7 +133,7 @@ const legacyAlgoInsights = async (baseUrl, entities) => {
     duplicates: [],
     conditions: [],
     signals: outbreak && Array.isArray(outbreak.signals) ? outbreak.signals : [],
-    queue: route && Array.isArray(route.queue) ? route.queue : [],
+    queue: routeResult && Array.isArray(routeResult.queue) ? routeResult.queue : [],
     skipped: [],
     provenance: null,
     dataGaps: [],
@@ -332,10 +332,10 @@ const buildAuditComment = (summary) => {
 
 // Small wrapper around requestJira: parses JSON safely and surfaces HTTP
 // failures as { ok: false } shapes instead of throwing to the caller.
-const callJira = async (path, options) => {
+const callJira = async (jiraRoute, options) => {
   let response;
   try {
-    response = await api.asApp().requestJira(path, options);
+    response = await api.asApp().requestJira(jiraRoute, options);
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
     return { ok: false, error: `Jira request failed (${message}).` };
@@ -380,7 +380,7 @@ resolver.define('applyTriageToJira', async (req) => {
     : {};
 
   // Comment first: the audit trail is the primary record.
-  const comment = await callJira(`/rest/api/3/issue/${issueKey}/comment`, {
+  const comment = await callJira(route`/rest/api/3/issue/${issueKey}/comment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ body: buildAuditComment(summary) }),
@@ -391,12 +391,17 @@ resolver.define('applyTriageToJira', async (req) => {
 
   // Labels second: read first so existing labels survive (merge, never wipe).
   // This GET also proves the app can see the issue before writing fields.
-  const fetched = await callJira(`/rest/api/3/issue/${issueKey}?fields=labels`, {
+  const fetched = await callJira(route`/rest/api/3/issue/${issueKey}?fields=labels`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
   });
   if (!fetched.ok) {
-    return { ok: true, warning: `Comment posted, but labels could not be read (${fetched.error}).`, commentId: comment.body && comment.body.id ? comment.body.id : null, labels: [] };
+    return {
+      ok: true,
+      warning: `Comment posted, but labels could not be read (${fetched.error}).`,
+      commentId: comment.body && comment.body.id ? comment.body.id : null,
+      labels: [],
+    };
   }
   const existing = fetched.body && fetched.body.fields && Array.isArray(fetched.body.fields.labels)
     ? fetched.body.fields.labels.filter((label) => typeof label === 'string')
@@ -418,13 +423,18 @@ resolver.define('applyTriageToJira', async (req) => {
   });
   const added = wanted.filter((label) => !existing.includes(label));
   if (added.length > 0) {
-    const updated = await callJira(`/rest/api/3/issue/${issueKey}`, {
+    const updated = await callJira(route`/rest/api/3/issue/${issueKey}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ fields: { labels: merged } }),
     });
     if (!updated.ok) {
-      return { ok: true, warning: `Comment posted, but labels could not be updated (${updated.error}).`, commentId: comment.body && comment.body.id ? comment.body.id : null, labels: existing };
+      return {
+        ok: true,
+        warning: `Comment posted, but labels could not be updated (${updated.error}).`,
+        commentId: comment.body && comment.body.id ? comment.body.id : null,
+        labels: existing,
+      };
     }
   }
   return {
