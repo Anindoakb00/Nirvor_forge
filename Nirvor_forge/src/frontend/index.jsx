@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
+  Box,
   Button,
   ButtonGroup,
   DynamicTable,
@@ -479,6 +480,74 @@ const OutbreakSection = ({ algo }) => {
   );
 };
 
+// Patient Summary / Virtual Card: one plain-language card per matched line,
+// built from triage entities plus the /api/algo/normalize ingredient
+// breakdown and the existing assess review queue / referral routes.
+// Purely presentational: a missing normalize payload falls back to triage
+// data alone and never hides the matches above.
+const normalizeLookup = (results) => {
+  const map = {};
+  asArray(results).forEach((item) => {
+    if (item && typeof item.input === 'string') {
+      map[item.input.trim().toLowerCase()] = item;
+    }
+  });
+  return map;
+};
+
+const PatientCard = ({ items, normalizeResults, algo }) => {
+  const lookup = normalizeLookup(normalizeResults);
+  const queue = asArray(algo.queue);
+  const conditions = asArray(algo.conditions);
+  const matched = items.filter(({ entity }) => entity && entity.status === 'matched');
+  if (matched.length === 0) {
+    return <Text>No matched medicines in this run — nothing to summarise yet.</Text>;
+  }
+  return (
+    <Stack space="space.150">
+      {matched.map(({ entity, index }) => {
+        const genericKey = (entity && typeof entity.generic_name === 'string'
+          ? entity.generic_name : '').trim().toLowerCase();
+        const norm = lookup[genericKey] || {};
+        const ingredients = asArray(norm.ingredients).filter((part) => !isUnknownValue(part));
+        const routes = asArray(norm.routes).filter((part) => !isUnknownValue(part));
+        const queueItem = queue.find((item) => item && item.id === entity.input);
+        const reasons = queueItem ? asArray(queueItem.reasons) : [];
+        return (
+          <Box key={`${cleanValue(entity && entity.input) || 'line'}-${index}`} padding="space.100">
+            <Stack space="space.050">
+              <Inline space="space.050" alignBlock="center">
+                <Strong>{displayName(entity)}</Strong>
+                <Lozenge appearance={confidenceAppearance(entity)}>
+                  {formatPercent(entity && entity.confidence)}
+                </Lozenge>
+              </Inline>
+              <Text>{strengthAndForm(entity)}</Text>
+              {ingredients.length > 0 ? (
+                <Text>{`Contains: ${ingredients.join(' + ')}`}</Text>
+              ) : null}
+              {routes.length > 0 ? (
+                <Text>{`How taken: ${routes.join(', ')}`}</Text>
+              ) : null}
+              {reasons.length > 0 ? (
+                <Text>{`Pharmacist note: ${reasons.join(' · ')}`}</Text>
+              ) : null}
+            </Stack>
+          </Box>
+        );
+      })}
+      {conditions.length > 0 ? (
+        <Stack space="space.100">
+          <Heading as="h4">Department handoff</Heading>
+          {conditions.map((condition, index) => (
+            <ConditionItem key={`${condition && condition.icd10_code}-${index}`} condition={condition} />
+          ))}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [prescriptionText, setPrescriptionText] = useState('');
   // Optional comma-separated ICD-10 codes (e.g. "A90, J18.9"). They drive the
@@ -494,6 +563,49 @@ const App = () => {
   // stay visible while the comment/labels request runs.
   const [jiraLoading, setJiraLoading] = useState(false);
   const [jiraFeedback, setJiraFeedback] = useState(null);
+  // Type-ahead suggestions for the line being typed (additive: failures
+  // leave an empty list and the input stays usable).
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  // Ingredient breakdown for the Patient Summary card (additive: a failed
+  // call leaves an empty list and the card falls back to triage data).
+  const [normalizeResults, setNormalizeResults] = useState([]);
+
+  // Debounced type-ahead on the last prescription line (minimum 2 chars).
+  // Skipped while triage is running so results stay stable.
+  useEffect(() => {
+    if (isLoading) {
+      return undefined;
+    }
+    const typedLines = prescriptionText.split('\n');
+    const current = typedLines[typedLines.length - 1].trim();
+    if (current.length < 2) {
+      setSuggestions([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setSuggestLoading(true);
+      try {
+        const response = await invoke('suggestMedicines', { prefix: current, limit: 8 });
+        setSuggestions(response && response.ok === true && Array.isArray(response.results)
+          ? response.results.filter((name) => typeof name === 'string').slice(0, 8)
+          : []);
+      } catch {
+        setSuggestions([]);
+      } finally {
+        setSuggestLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [prescriptionText, isLoading]);
+
+  // Replaces the line being typed with the chosen suggestion.
+  const applySuggestion = (name) => {
+    const typedLines = prescriptionText.split('\n');
+    typedLines[typedLines.length - 1] = name;
+    setPrescriptionText(typedLines.join('\n'));
+    setSuggestions([]);
+  };
 
   // Every exit path clears the loading state: a failed resolver call must show
   // an error, never leave the panel sitting on a spinner.
@@ -502,6 +614,8 @@ const App = () => {
     setError(null);
     setResult(null);
     setJiraFeedback(null);
+    setSuggestions([]);
+    setNormalizeResults([]);
     try {
       const response = await invoke('triagePrescription', {
         text: prescriptionText,
@@ -511,9 +625,27 @@ const App = () => {
         setError((response && response.error) || 'The triage service returned an unexpected response.');
         return;
       }
-      setResult({ ...response, entities: Array.isArray(response.entities) ? response.entities : [] });
+      const responseEntities = Array.isArray(response.entities) ? response.entities : [];
+      setResult({ ...response, entities: responseEntities });
       setSelectedTab(0);
       setSectionTab(0);
+      // Ingredient breakdown for the Patient Summary card. Additive only:
+      // a failed call leaves an empty list and the card uses triage data.
+      const generics = [...new Set(responseEntities
+        .filter((entity) => entity && entity.status === 'matched'
+          && typeof entity.generic_name === 'string')
+        .map((entity) => entity.generic_name.trim())
+        .filter((name) => name && name.toLowerCase() !== 'unknown'))];
+      if (generics.length > 0) {
+        try {
+          const normalized = await invoke('normalizeGenerics', { generics });
+          if (normalized && normalized.ok !== false && Array.isArray(normalized.results)) {
+            setNormalizeResults(normalized.results);
+          }
+        } catch {
+          // Ignore: the summary card falls back to triage data alone.
+        }
+      }
     } catch (err) {
       const message = err && err.message ? err.message : String(err);
       setError(`Triage failed: ${message}. Is the Nirvor_v_4 API deployed and reachable?`);
@@ -532,6 +664,8 @@ const App = () => {
     setIcd10Text('');
     setResult(null);
     setError(null);
+    setSuggestions([]);
+    setNormalizeResults([]);
     setIsLoading(false);
     setSelectedTab(0);
     setSectionTab(0);
@@ -640,6 +774,20 @@ const App = () => {
           minimumRows={6}
           isDisabled={isLoading}
         />
+        {suggestLoading ? (
+          <Text>Searching medicines…</Text>
+        ) : null}
+        {suggestions.length > 0 ? (
+          <Box padding="space.100">
+            <Stack space="space.050">
+              {suggestions.map((name) => (
+                <Button key={name} appearance="subtle" onClick={() => applySuggestion(name)}>
+                  {name}
+                </Button>
+              ))}
+            </Stack>
+          </Box>
+        ) : null}
         <Label labelFor="icd10-codes">ICD-10 codes (optional, comma separated)</Label>
         <Textfield
           id="icd10-codes"
@@ -736,6 +884,7 @@ const App = () => {
               <Tab>Interactions & Duplicates</Tab>
               <Tab>ICD-10 & Routing</Tab>
               <Tab>Outbreak / Provenance</Tab>
+              <Tab>Patient Summary</Tab>
             </TabList>
             <TabPanel>
               {entities.length === 0 ? (
@@ -781,6 +930,9 @@ const App = () => {
             </TabPanel>
             <TabPanel>
               {algo.available === true ? <OutbreakSection algo={algo} /> : <AlgoUnavailable />}
+            </TabPanel>
+            <TabPanel>
+              <PatientCard items={indexedEntities} normalizeResults={normalizeResults} algo={algo} />
             </TabPanel>
           </Tabs>
         </Stack>

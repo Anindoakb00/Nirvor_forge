@@ -445,4 +445,109 @@ resolver.define('applyTriageToJira', async (req) => {
   };
 });
 
+// ---------------------------------------------------------------------------
+// Additive read-only helpers (suggestMedicines, normalizeGenerics)
+//
+// These two resolvers back the panel's type-ahead and patient-summary card.
+// They only call GET /api/algo/autocomplete and POST /api/algo/normalize on
+// the same Nirvor_v_4 host, need no new egress or scopes, and never modify
+// the triagePrescription response shape or the applyTriageToJira write path.
+// ---------------------------------------------------------------------------
+
+// Best-effort GET to an /api/algo/* endpoint. Mirrors fetchAlgo above:
+// any failure resolves to null so the panel shows a safe fallback instead.
+const fetchAlgoGet = async (baseUrl, path) => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const parsed = await response.json().catch(() => null);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+};
+
+// Reads the triage host per invoke, with the same trimming rule as
+// triagePrescription, so a `forge variables set` takes effect without a
+// code change.
+const readBaseUrl = () => (process.env.NIRVOR_TRIAGE_API_URL || '').trim().replace(/\/+$/, '');
+
+// Type-ahead: GET /api/algo/autocomplete?prefix=...&limit=8. Always resolves
+// with a { ok, prefix, results, count } shape; failures return ok: false with
+// an empty list so the input stays usable.
+resolver.define('suggestMedicines', async (req) => {
+  const { prefix, limit } = req.payload || {};
+  const cleanPrefix = typeof prefix === 'string' ? prefix.trim() : '';
+  if (!cleanPrefix) {
+    return { ok: false, error: 'Provide a prefix to suggest.', prefix: '', results: [], count: 0 };
+  }
+  const baseUrl = readBaseUrl();
+  if (!baseUrl) {
+    return { ok: false, error: 'NIRVOR_TRIAGE_API_URL is not set.', prefix: cleanPrefix, results: [], count: 0 };
+  }
+  let cleanLimit = 8;
+  if (limit !== undefined && limit !== null) {
+    const parsed = Number.parseInt(limit, 10);
+    if (Number.isFinite(parsed)) {
+      cleanLimit = Math.min(20, Math.max(1, parsed));
+    }
+  }
+  const path = `/api/algo/autocomplete?prefix=${encodeURIComponent(cleanPrefix)}&limit=${cleanLimit}`;
+  const body = await fetchAlgoGet(baseUrl, path);
+  if (!body) {
+    return { ok: false, error: 'Autocomplete service did not answer.', prefix: cleanPrefix, results: [], count: 0 };
+  }
+  const results = Array.isArray(body.results)
+    ? body.results.filter((name) => typeof name === 'string')
+    : [];
+  return {
+    ok: body.ok !== false,
+    prefix: typeof body.prefix === 'string' ? body.prefix : cleanPrefix,
+    results,
+    count: results.length,
+  };
+});
+
+// Ingredient breakdown: POST /api/algo/normalize { generics: [...] }.
+// Returns the backend body as-is on success, or ok: false with an empty
+// list so the patient card falls back to triage data alone.
+resolver.define('normalizeGenerics', async (req) => {
+  const { generics } = req.payload || {};
+  const cleanGenerics = [...new Set(
+    (Array.isArray(generics) ? generics : [])
+      .filter((name) => typeof name === 'string')
+      .map((name) => name.trim())
+      .filter((name) => name && name.toLowerCase() !== 'unknown'),
+  )].slice(0, 200);
+  if (cleanGenerics.length === 0) {
+    return { ok: false, error: 'Provide generic names to normalize.', results: [], count: 0 };
+  }
+  const baseUrl = readBaseUrl();
+  if (!baseUrl) {
+    return { ok: false, error: 'NIRVOR_TRIAGE_API_URL is not set.', results: [], count: 0 };
+  }
+  const body = await fetchAlgo(baseUrl, '/api/algo/normalize', { generics: cleanGenerics });
+  if (!body || typeof body !== 'object') {
+    return { ok: false, error: 'Normalize service did not answer.', results: [], count: 0 };
+  }
+  const results = Array.isArray(body.results) ? body.results : [];
+  return {
+    ok: body.ok !== false,
+    results,
+    count: typeof body.count === 'number' ? body.count : results.length,
+  };
+});
+
 export const handler = resolver.getDefinitions();
