@@ -68,6 +68,44 @@ const cleanIcd10Codes = (raw) => {
   return [...new Set(codes)].slice(0, 10);
 };
 
+// Intake is deliberately separate from medicine matching: free-form notes may
+// contain care advice, which must never become an "Unknown" medicine line.
+const localIntakeSummary = (text) => {
+  const compact = String(text || '').replace(/\s+/g, ' ').trim();
+  const duration = (compact.match(/\b(?:for|since)\s+[^,.!;]{1,50}/i) || [])[0] || '';
+  const sentences = compact.split(/(?<=[.!?।])\s+/).filter(Boolean);
+  const complaint = (sentences[0] || compact).slice(0, 240);
+  return { chief_complaint: complaint, duration: duration.replace(/^for\s+/i, ''), provenance: 'local_fallback' };
+};
+
+// Uses the configured host when present, with the deployed demo host as a
+// safe default. A failure is intentionally non-fatal because intake remains
+// useful during an AI-service outage.
+resolver.define('summarizeIntake', async (req) => {
+  const payload = req.payload || {};
+  const text = typeof payload.text === 'string' ? payload.text.trim().slice(0, 8000) : '';
+  const language = typeof payload.language === 'string' ? payload.language.slice(0, 20) : 'auto';
+  if (!text) return { ok: false, error: 'Provide a patient note to summarize.' };
+  const baseUrl = (process.env.NIRVOR_TRIAGE_API_URL || 'https://nirvor-forge.vercel.app').trim().replace(/\/+$/, '');
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const response = await fetch(`${baseUrl}/api/intake/summarize`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ text, language }), ...(controller ? { signal: controller.signal } : {}),
+    });
+    const body = response.ok ? await response.json().catch(() => null) : null;
+    if (body && typeof body.chief_complaint === 'string') {
+      return { ok: true, chief_complaint: body.chief_complaint.slice(0, 240), duration: String(body.duration || '').slice(0, 80), provenance: body.provenance || 'backend_ai' };
+    }
+  } catch {
+    // Return the deterministic summary below.
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+  return { ok: true, ...localIntakeSummary(text) };
+});
+
 // Reads the stored history, records this issue's codes (if any) and returns the
 // flattened event list the backend expects: [{ icd10_code, timestamp, region }].
 // Any storage failure returns an empty history: outbreak signals are optional.
@@ -323,6 +361,9 @@ const buildAuditComment = (summary) => {
   } else if (summary.provenanceNotice) {
     lines.push(`Provenance: ${String(summary.provenanceNotice).slice(0, 200)}`);
   }
+  if (typeof summary.doctorAdvice === 'string' && summary.doctorAdvice.trim()) {
+    lines.push(`Doctor advice / follow-up: ${summary.doctorAdvice.trim().slice(0, 500)}`);
+  }
   return {
     version: 1,
     type: 'doc',
@@ -577,6 +618,7 @@ const cleanRxDraft = (draft) => {
     ward: cleanDraftString(source.ward, 120),
     doctor: cleanDraftString(source.doctor, 120),
     complaint: cleanDraftString(source.complaint, 240),
+    doctorAdvice: cleanDraftString(source.doctorAdvice, 500),
     icd10: cleanDraftString(source.icd10, 240),
     rows: rows.slice(0, 20).map((row) => ({
       medicine: cleanDraftString(row && row.medicine, 200),
@@ -599,6 +641,47 @@ resolver.define('getRxDraft', async (req) => {
     const message = err && err.message ? err.message : String(err);
     return { ok: false, error: `Could not read the prescription draft (${message}).`, issueKey, draft: null };
   }
+});
+
+const linkedIssueDetails = (issueLinks) => (Array.isArray(issueLinks) ? issueLinks : []).flatMap((link) => {
+  const issue = link && (link.inwardIssue || link.outwardIssue);
+  if (!issue || typeof issue.key !== 'string') return [];
+  return [{ key: issue.key, summary: issue.fields && issue.fields.summary ? issue.fields.summary : '', status: issue.fields && issue.fields.status && issue.fields.status.name ? issue.fields.status.name : 'Unknown' }];
+});
+
+const deriveRole = (issueKey, summary, labels) => {
+  const text = String(summary || '');
+  const lowerLabels = (Array.isArray(labels) ? labels : []).map((label) => String(label).toLowerCase());
+  if (/^Pharmacy Review:/i.test(text) || (issueKey !== 'NCT-1' && (lowerLabels.includes('needs-pharmacist-review') || lowerLabels.includes('interaction-high')))) return 'pharmacy';
+  if (/^Referral:/i.test(text) || lowerLabels.includes('referral')) return 'referral';
+  if (/^Diagnostics \/ Lab:/i.test(text) || lowerLabels.includes('diagnostics') || lowerLabels.includes('lab-order')) return 'diagnostics';
+  if (/^Outbreak Alert:/i.test(text) || lowerLabels.includes('outbreak') || lowerLabels.includes('outbreak-watch')) return 'outbreak';
+  if (issueKey === 'NCT-4') return 'diagnostics';
+  if (issueKey === 'NCT-5') return 'outbreak';
+  return 'hub';
+};
+
+const adfText = (node) => {
+  if (!node || typeof node !== 'object') return '';
+  const own = typeof node.text === 'string' ? node.text : '';
+  const children = Array.isArray(node.content) ? node.content.map(adfText).join(' ') : '';
+  return `${own}${own && children ? ' ' : ''}${children}`.trim();
+};
+
+// Supplies role-aware views with only the issue fields they need. It is read
+// only and reuses the existing read:jira-work permission.
+resolver.define('getIssueContext', async (req) => {
+  const issueKey = resolveIssueKey(req);
+  if (!issueKey) return { ok: false, error: 'No Jira issue found.' };
+  const fetched = await callJira(route`/rest/api/3/issue/${issueKey}?fields=summary,labels,issuelinks,description`, { method: 'GET', headers: { Accept: 'application/json' } });
+  if (!fetched.ok) return { ok: false, error: fetched.error };
+  const fields = fetched.body && fetched.body.fields ? fetched.body.fields : {};
+  const summary = typeof fields.summary === 'string' ? fields.summary : '';
+  const labels = Array.isArray(fields.labels) ? fields.labels.filter((label) => typeof label === 'string') : [];
+  const serverInfo = await callJira(route`/rest/api/3/serverInfo`, { method: 'GET', headers: { Accept: 'application/json' } });
+  const baseUrl = serverInfo.ok && serverInfo.body && typeof serverInfo.body.baseUrl === 'string' ? serverInfo.body.baseUrl.replace(/\/+$/, '') : '';
+  const links = linkedIssueDetails(fields.issuelinks).map((link) => ({ ...link, url: baseUrl ? `${baseUrl}/browse/${link.key}` : null }));
+  return { ok: true, issueKey, summary, description: adfText(fields.description).slice(0, 2000), labels, links, role: deriveRole(issueKey, summary, labels) };
 });
 
 resolver.define('saveRxDraft', async (req) => {
@@ -697,11 +780,15 @@ resolver.define('createLinkedTickets', async (req) => {
   const referrals = (Array.isArray(payload.referrals) ? payload.referrals : []).slice(0, 5);
   const outbreaks = (Array.isArray(payload.outbreaks) ? payload.outbreaks : []).slice(0, 5);
   const summaryText = cleanDraftString(payload.summaryText, 500);
+  const matchedGenerics = (Array.isArray(payload.matchedGenerics) ? payload.matchedGenerics : []).map((name) => cleanDraftString(name, 120)).filter(Boolean).slice(0, 10);
+  const flaggedConflicts = (Array.isArray(payload.flaggedConflicts) ? payload.flaggedConflicts : []).map((name) => cleanDraftString(name, 160)).filter(Boolean).slice(0, 10);
+  const icd10Codes = cleanIcd10Codes(payload.icd10Codes);
+  const doctorAdvice = cleanDraftString(payload.doctorAdvice, 500);
 
   // Read the current issue for its project key and a valid issue type id, so
   // the follow-ups are created in the same NCT project with a type Jira
   // accepts. Falls back to the NCT prefix when the GET shape is unexpected.
-  const current = await callJira(route`/rest/api/3/issue/${issueKey}?fields=project,issuetype`, {
+  const current = await callJira(route`/rest/api/3/issue/${issueKey}?fields=project,issuetype,issuelinks`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
   });
@@ -717,6 +804,16 @@ resolver.define('createLinkedTickets', async (req) => {
   if (!projectKey || !issueTypeId) {
     return { ok: false, error: `Could not determine the project or issue type for ${issueKey}.`, tickets: [] };
   }
+  const existingPrefixes = linkedIssueDetails(current.body && current.body.fields && current.body.fields.issuelinks)
+    .map((item) => item.summary);
+  const alreadyLinked = (prefix) => existingPrefixes.some((summary) => String(summary).startsWith(prefix));
+  const contextLines = [
+    `Patient: ${patientName}.`, `Ward: ${ward}.`,
+    matchedGenerics.length ? `Matched generics: ${matchedGenerics.join(', ')}.` : null,
+    flaggedConflicts.length ? `Flagged conflicts: ${flaggedConflicts.join('; ')}.` : null,
+    icd10Codes.length ? `ICD-10: ${icd10Codes.join(', ')}.` : null,
+    doctorAdvice ? `Doctor advice: ${doctorAdvice}.` : null,
+  ].filter(Boolean);
 
   // Base URL for clickable /browse/ links. Falls back to keys alone.
   let siteBase = '';
@@ -729,14 +826,14 @@ resolver.define('createLinkedTickets', async (req) => {
   }
 
   const toCreate = [];
-  if (pharmacy.needed === true) {
+  if (pharmacy.needed === true && !alreadyLinked('Pharmacy Review:')) {
     toCreate.push({
       kind: 'pharmacy',
       summary: `Pharmacy Review: ${patientName}`,
       description: [
         `Follow-up to ${issueKey}: pharmacist review requested from the NCT prescription pad.`,
         `Reason: ${cleanDraftString(pharmacy.reason, 240) || 'high-severity interaction or needs-review line'}.`,
-        summaryText ? `Triage: ${summaryText}` : null,
+        summaryText ? `Triage: ${summaryText}` : null, ...contextLines,
       ].filter(Boolean),
       labels: [LABEL_INTERACTION_HIGH, LABEL_NEEDS_REVIEW],
     });
@@ -744,7 +841,7 @@ resolver.define('createLinkedTickets', async (req) => {
   referrals.forEach((referral) => {
     const specialty = cleanDraftString(referral && referral.specialty, 120);
     const code = cleanDraftString(referral && referral.code, 40);
-    if (!specialty && !code) {
+    if ((!specialty && !code) || alreadyLinked('Referral:')) {
       return;
     }
     toCreate.push({
@@ -753,7 +850,7 @@ resolver.define('createLinkedTickets', async (req) => {
       description: [
         `Follow-up to ${issueKey}: specialist referral from the NCT prescription pad.`,
         `Department: ${specialty || 'Not mapped'}${code ? ` (ICD-10 ${code})` : ''}.`,
-        `Ward: ${ward}.`,
+        `Ward: ${ward}.`, ...contextLines,
       ],
       labels: ['referral'],
     });
@@ -761,7 +858,7 @@ resolver.define('createLinkedTickets', async (req) => {
   outbreaks.forEach((spike) => {
     const code = cleanDraftString(spike && spike.icd10, 40);
     const spikeWard = cleanDraftString(spike && (spike.ward || ward), 120) || ward;
-    if (!code) {
+    if (!code || alreadyLinked('Outbreak Alert:')) {
       return;
     }
     toCreate.push({
@@ -769,11 +866,18 @@ resolver.define('createLinkedTickets', async (req) => {
       summary: `Outbreak Alert: ${code} (${spikeWard})`,
       description: [
         `Follow-up to ${issueKey}: outbreak signal from the NCT prescription pad.`,
-        `ICD-10 ${code} in ${spikeWard}${spike && spike.detail ? `: ${cleanDraftString(spike.detail, 200)}` : '.'}`,
+        `ICD-10 ${code} in ${spikeWard}${spike && spike.detail ? `: ${cleanDraftString(spike.detail, 200)}` : '.'}`, ...contextLines,
       ],
       labels: ['outbreak-watch'],
     });
   });
+  if ((icd10Codes.length > 0 || flaggedConflicts.length > 0) && !alreadyLinked('Diagnostics / Lab:')) {
+    toCreate.push({
+      kind: 'diagnostics', summary: `Diagnostics / Lab: ${patientName}`,
+      description: [`Follow-up to ${issueKey}: diagnostic/lab review requested.`, ...contextLines],
+      labels: ['diagnostics', 'lab-order'],
+    });
+  }
 
   if (toCreate.length === 0) {
     return { ok: true, issueKey, projectKey, tickets: [], message: 'No linked tickets needed for this result.' };

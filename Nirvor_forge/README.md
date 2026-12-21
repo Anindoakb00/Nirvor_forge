@@ -24,6 +24,14 @@ npm run lint        # eslint src/**/*
 
 Frontend: `src/frontend/index.jsx` (UI Kit only). Backend resolver: `src/resolvers/index.js` (`triagePrescription` proxies to `POST /api/forge/triage`; no payload logging). Shared ML engine: `src/ml/ml_engine/` (see `../ARCHITECTURE.md`).
 
+## NCT clinical workflow
+
+NCT-1 is the encounter hub: paste a Bangla/English voice, PDF, or note extract and use **Summarize to Chief Complaint**. The resolver tries `/api/intake/summarize` first and labels a deterministic local fallback when that endpoint is unavailable. Prescription medicines and **Doctor advice / follow-up instructions** are stored separately, so advice is never sent to the medicine matcher.
+
+The panel dispatches role-aware linked tickets: NCT-2 pharmacy safety, NCT-3 referral, conditional NCT-4 diagnostics/labs, and NCT-5 outbreak surveillance. Linked tickets inherit patient, ward, matched generic, conflict, ICD-10, and advice context; repeating dispatch reuses existing same-prefix links. The DSA captions identify the graph, sliding-window, and priority-queue operations used in the displayed clinical-review cues.
+
+This release changes only code using existing `storage:app`, `read:jira-work`, `write:jira-work`, and `https://nirvor-forge.vercel.app` permissions. Therefore `forge deploy --non-interactive -e development` is sufficient; neither a manifest scope update nor `forge install --upgrade` is required.
+
 ## Support
 
 Forge docs: https://developer.atlassian.com/platform/forge/

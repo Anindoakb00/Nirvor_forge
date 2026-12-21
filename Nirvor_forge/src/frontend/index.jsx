@@ -42,6 +42,7 @@ const DEMO_RX = {
   ward: 'Medicine Ward-3',
   doctor: 'Dr. S. Rahman',
   complaint: 'Fever + cough for 3 days',
+  doctorAdvice: 'Drink plenty of water and return if symptoms worsen.',
   icd10: 'A90, J18.9',
   rows: [
     { medicine: 'Tab. Seclo 20mg', dosage: '20mg', frequency: '1+0+1', duration: '5 days' },
@@ -407,6 +408,7 @@ const InteractionsSection = ({ algo }) => {
           </Text>
         </Inline>
       ) : null}
+      <Text>Graph scan (adjacency list / BFS)</Text>
       {conflicts.length === 0 ? (
         <Inline space="space.050" alignBlock="center">
           <Lozenge appearance="success">No known drug conflicts</Lozenge>
@@ -438,6 +440,7 @@ const InteractionsSection = ({ algo }) => {
       {queue.length > 0 ? (
         <Stack space="space.100">
           <Heading as="h4">Recommended review order</Heading>
+          <Text>Priority queue (heapq) — unknown/low-confidence & high-risk first</Text>
           {queue.slice(0, 10).map((item, index) => (
             <Stack key={`${item && item.id}-${index}`} space="space.025">
               <Inline space="space.050" alignBlock="center">
@@ -480,6 +483,7 @@ const OutbreakSection = ({ algo }) => {
   const signals = asArray(algo.signals);
   return (
     <Stack space="space.150">
+      <Text>Sliding-window spike detector (deque + Counter + heapq)</Text>
       <ProvenanceBanner provenance={algo.provenance} dataGaps={algo.dataGaps} />
       {signals.length === 0 ? (
         <Text>
@@ -502,6 +506,31 @@ const OutbreakSection = ({ algo }) => {
         </Inline>
       ))}
     </Stack>
+  );
+};
+
+// Department tickets retain the parent encounter through Jira links. This
+// compact view lets every NCT role act on that shared context without turning
+// a downstream ticket into another prescription-entry screen.
+const RolePanel = ({ context, patientName, ward, complaint, algo, onPostNote, onMarkLabs }) => {
+  const role = context && context.role ? context.role : 'hub';
+  if (role === 'hub') return null;
+  const parent = asArray(context && context.links)[0];
+  const parentLink = parent && parent.url ? <Link href={parent.url}>{parent.key}</Link> : <Text>{parent ? parent.key : 'linked NCT hub'}</Text>;
+  const titles = { pharmacy: 'Pharmacy Safety & Substitution', referral: 'Specialist Referral', diagnostics: 'Diagnostics & Lab Orders', outbreak: 'Ward Surveillance / Outbreak Alert' };
+  const summary = context && (context.description || context.summary) ? (context.description || context.summary) : complaint;
+  return (
+    <SectionMessage title={titles[role] || 'NCT Follow-up'} appearance={role === 'outbreak' ? 'warning' : 'information'}>
+      <Stack space="space.075">
+        <Inline space="space.050" alignBlock="center"><Text>{`Parent encounter: ${parent ? '' : 'NCT-1 / '}`}</Text>{parentLink}</Inline>
+        <Text>{`Patient: ${patientName || 'Not recorded'} · Ward: ${ward || 'Not recorded'}`}</Text>
+        <Text>{summary || 'No encounter summary recorded yet.'}</Text>
+        {role === 'pharmacy' ? <><Text>Checklist: verify salt/generic · confirm dose · clear interaction flag.</Text><Button onClick={onPostNote}>Post Verification Note</Button></> : null}
+        {role === 'referral' ? <Text>Consult intake: confirm target department, ICD-10 routing reason, and clinical history.</Text> : null}
+        {role === 'diagnostics' ? <><Text>Suggested baseline labs: CBC/NS1 for A90; CK/LFT for statin + macrolide.</Text><Button onClick={onMarkLabs}>Mark Labs Requested</Button></> : null}
+        {role === 'outbreak' ? <Text>{`Active surveillance: ${asArray(algo && algo.signals).filter((signal) => signal && signal.significant).length} significant spike(s). Escalation checklist: notify ward lead · verify cases · start infection-control review.`}</Text> : null}
+      </Stack>
+    </SectionMessage>
   );
 };
 
@@ -602,6 +631,11 @@ const App = () => {
   const [ward, setWard] = useState('');
   const [doctor, setDoctor] = useState('');
   const [complaint, setComplaint] = useState('');
+  const [doctorAdvice, setDoctorAdvice] = useState('');
+  const [intakeText, setIntakeText] = useState('');
+  const [intakeLoading, setIntakeLoading] = useState(false);
+  const [intakeFeedback, setIntakeFeedback] = useState(null);
+  const [issueContext, setIssueContext] = useState({ role: 'hub', links: [] });
   const [rxRows, setRxRows] = useState([emptyRxRow()]);
   const [rxIssueKey, setRxIssueKey] = useState(null);
   const [rxSaving, setRxSaving] = useState(false);
@@ -672,6 +706,7 @@ const App = () => {
           if (typeof draft.complaint === 'string') {
             setComplaint(draft.complaint);
           }
+          if (typeof draft.doctorAdvice === 'string') setDoctorAdvice(draft.doctorAdvice);
           if (typeof draft.icd10 === 'string' && draft.icd10) {
             setIcd10Text(draft.icd10);
           }
@@ -708,7 +743,7 @@ const App = () => {
       try {
         await invoke('saveRxDraft', {
           draft: {
-            patientName, age: patientAge, ward, doctor, complaint, icd10: icd10Text, rows: rxRows,
+            patientName, age: patientAge, ward, doctor, complaint, doctorAdvice, icd10: icd10Text, rows: rxRows,
           },
         });
       } catch {
@@ -718,7 +753,15 @@ const App = () => {
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [patientName, patientAge, ward, doctor, complaint, icd10Text, rxRows, rxLoaded]);
+  }, [patientName, patientAge, ward, doctor, complaint, doctorAdvice, icd10Text, rxRows, rxLoaded]);
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke('getIssueContext', {}).then((response) => {
+      if (!cancelled && response && response.ok) setIssueContext(response);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Type-ahead for the focused Rx medicine row. Uses the same
   // suggestMedicines resolver as the triage textarea.
@@ -832,6 +875,19 @@ const App = () => {
     }
   };
 
+  const summarizeIntake = async () => {
+    if (!intakeText.trim() || intakeLoading) return;
+    setIntakeLoading(true); setIntakeFeedback(null);
+    try {
+      const response = await invoke('summarizeIntake', { text: intakeText, language: 'auto' });
+      if (!response || !response.ok) throw new Error((response && response.error) || 'Summary unavailable');
+      const duration = cleanValue(response.duration);
+      setComplaint(`${response.chief_complaint}${duration ? ` (${duration})` : ''}`.slice(0, 240));
+      setIntakeFeedback(`Chief complaint updated (${response.provenance || 'local_fallback'}).`);
+    } catch (err) { setIntakeFeedback(`Could not summarize intake: ${err.message || err}`); }
+    finally { setIntakeLoading(false); }
+  };
+
   const loadSample = () => {
     setPrescriptionText(SAMPLE_TEXT);
     setPatientName(DEMO_RX.patientName);
@@ -839,6 +895,7 @@ const App = () => {
     setWard(DEMO_RX.ward);
     setDoctor(DEMO_RX.doctor);
     setComplaint(DEMO_RX.complaint);
+    setDoctorAdvice(DEMO_RX.doctorAdvice);
     setIcd10Text(DEMO_RX.icd10);
     setRxRows(DEMO_RX.rows.map((row) => ({ ...row })));
     setDispatchFeedback(null);
@@ -863,6 +920,8 @@ const App = () => {
     setWard('');
     setDoctor('');
     setComplaint('');
+    setDoctorAdvice('');
+    setIntakeText(''); setIntakeFeedback(null);
     setRxRows([emptyRxRow()]);
     setActiveRxIndex(null);
     setRxSuggestions([]);
@@ -905,6 +964,7 @@ const App = () => {
           }),
           demoData: Boolean(algo.provenance && algo.provenance.contains_fixture_data),
           provenanceNotice: algo.provenance ? cleanValue(algo.provenance.notice) : null,
+          doctorAdvice,
         },
       });
       if (!response || response.ok !== true) {
@@ -922,6 +982,13 @@ const App = () => {
     } finally {
       setJiraLoading(false);
     }
+  };
+
+  const postDepartmentNote = async (note) => {
+    try {
+      const response = await invoke('applyTriageToJira', { summary: { doctorAdvice: note } });
+      setJiraFeedback(response && response.ok ? { type: 'success', text: 'Department note posted to Jira.' } : { type: 'error', text: (response && response.error) || 'Could not post the department note.' });
+    } catch (err) { setJiraFeedback({ type: 'error', text: `Could not post the department note: ${err.message || err}` }); }
   };
 
   // Creates interconnected follow-up tickets (NCT-2, NCT-3, ...) from the
@@ -966,6 +1033,10 @@ const App = () => {
         pharmacy: { needed: highConflicts.length > 0 || unknownItems.length > 0, reason: pharmacyReason },
         referrals,
         outbreaks,
+        matchedGenerics: matchedItems.map(({ entity }) => cleanValue(entity && entity.generic_name)).filter(Boolean),
+        flaggedConflicts: highConflicts.map((conflict) => `${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`),
+        icd10Codes: icd10Text,
+        doctorAdvice,
         summaryText: `${matchedItems.length} matched, ${unknownItems.length} need review, ${highConflicts.length} high conflicts`,
       });
       if (!response || response.ok !== true) {
@@ -1018,6 +1089,35 @@ const App = () => {
           low-confidence lines before clinical use.
         </Text>
       </Stack>
+
+      <RolePanel
+        context={issueContext}
+        patientName={patientName}
+        ward={ward}
+        complaint={complaint}
+        algo={algo}
+        onPostNote={() => postDepartmentNote('Pharmacy verification pending/completed — verify salt/generic, dose, and interaction flag.')}
+        onMarkLabs={() => postDepartmentNote('Diagnostics / Lab requested: baseline investigations have been requested.')}
+      />
+
+      {issueContext.role === 'hub' ? (
+        <Box padding="space.150">
+          <Stack space="space.075">
+            <Heading as="h3">Patient Intake (Voice / PDF / Note)</Heading>
+            <TextArea id="patient-intake" name="patient-intake" value={intakeText} onChange={(event) => setIntakeText(event.target.value)} placeholder="Paste Bangla or English voice-to-text / PDF note" minimumRows={3} />
+            <Inline space="space.100" alignBlock="center"><Button onClick={summarizeIntake} isDisabled={!intakeText.trim() || intakeLoading}>Summarize to Chief Complaint</Button>{intakeLoading ? <Spinner size="small" label="Summarizing intake" /> : null}</Inline>
+            {intakeFeedback ? <Text>{intakeFeedback}</Text> : null}
+            <Heading as="h4">Encounter Rollup</Heading>
+            {asArray(issueContext.links).length > 0 ? (
+              <Inline space="space.100" alignBlock="center">
+                {asArray(issueContext.links).map((link) => (
+                  link.url ? <Link key={link.key} href={link.url}>{`${link.key}: ${link.summary}`}</Link> : <Tag key={link.key} text={`${link.key}: ${link.status}`} />
+                ))}
+              </Inline>
+            ) : <Text>No linked department tickets yet.</Text>}
+          </Stack>
+        </Box>
+      ) : null}
 
       <Box padding="space.150">
         <Stack space="space.100">
@@ -1079,6 +1179,10 @@ const App = () => {
               onChange={(event) => setComplaint(event.target.value)}
               placeholder="Fever + cough for 3 days"
             />
+          </Stack>
+          <Stack space="space.025">
+            <Label labelFor="rx-doctor-advice">Doctor advice / follow-up instructions</Label>
+            <TextArea id="rx-doctor-advice" name="rx-doctor-advice" value={doctorAdvice} onChange={(event) => setDoctorAdvice(event.target.value)} placeholder="Drink plenty of water" minimumRows={2} />
           </Stack>
           {rxRows.map((row, index) => (
             <Box key={`rx-row-${index}`} padding="space.100">
