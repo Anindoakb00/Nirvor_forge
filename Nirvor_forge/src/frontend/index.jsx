@@ -9,6 +9,7 @@ import ForgeReconciler, {
   Heading,
   Inline,
   Label,
+  Link,
   Lozenge,
   ProgressBar,
   SectionMessage,
@@ -31,6 +32,30 @@ import { invoke } from '@forge/bridge';
 const SAMPLE_TEXT = 'Tab. Seclo 20mg\nSimvastatin 20mg\nClarithromycin 500mg\nzzqqxx';
 
 const PLACEHOLDER = 'Tab. Seclo 20mg\nNapa Extra 500mg\nMonas 10mg\n(one medicine per line)';
+
+// Demo defaults for the editable prescription pad. Clean values the judge
+// can recognise: a named patient, ward, doctor, and two triage lines that
+// exercise both a match and the sample flow.
+const DEMO_RX = {
+  patientName: 'Rahim Uddin',
+  age: '45',
+  ward: 'Medicine Ward-3',
+  doctor: 'Dr. S. Rahman',
+  complaint: 'Fever + cough for 3 days',
+  icd10: 'A90, J18.9',
+  rows: [
+    { medicine: 'Tab. Seclo 20mg', dosage: '20mg', frequency: '1+0+1', duration: '5 days' },
+    { medicine: 'Simvastatin 20mg', dosage: '20mg', frequency: '0+0+1', duration: '7 days' },
+    { medicine: 'Clarithromycin 500mg', dosage: '500mg', frequency: '1+0+1', duration: '5 days' },
+  ],
+};
+
+const emptyRxRow = () => ({ medicine: '', dosage: '', frequency: '', duration: '' });
+
+const rxRowsToText = (rows) => (Array.isArray(rows) ? rows : [])
+  .map((row) => (row && typeof row.medicine === 'string' ? row.medicine.trim() : ''))
+  .filter(Boolean)
+  .join('\n');
 
 const cleanValue = (value) => {
   if (value === null || value === undefined) {
@@ -570,6 +595,24 @@ const App = () => {
   // Ingredient breakdown for the Patient Summary card (additive: a failed
   // call leaves an empty list and the card falls back to triage data).
   const [normalizeResults, setNormalizeResults] = useState([]);
+  // Editable prescription pad: header plus dynamic rows. Persisted per issue
+  // through the getRxDraft/saveRxDraft resolvers so a refresh keeps NCT-1.
+  const [patientName, setPatientName] = useState('');
+  const [patientAge, setPatientAge] = useState('');
+  const [ward, setWard] = useState('');
+  const [doctor, setDoctor] = useState('');
+  const [complaint, setComplaint] = useState('');
+  const [rxRows, setRxRows] = useState([emptyRxRow()]);
+  const [rxIssueKey, setRxIssueKey] = useState(null);
+  const [rxSaving, setRxSaving] = useState(false);
+  const [rxLoaded, setRxLoaded] = useState(false);
+  const [activeRxIndex, setActiveRxIndex] = useState(null);
+  const [rxSuggestions, setRxSuggestions] = useState([]);
+  const [rxSuggestLoading, setRxSuggestLoading] = useState(false);
+  // Dispatch state for interconnected NCT tickets (NCT-2, NCT-3, ...).
+  const [dispatchLoading, setDispatchLoading] = useState(false);
+  const [dispatchFeedback, setDispatchFeedback] = useState(null);
+  const [linkedTickets, setLinkedTickets] = useState([]);
 
   // Debounced type-ahead on the last prescription line (minimum 2 chars).
   // Skipped while triage is running so results stay stable.
@@ -598,6 +641,112 @@ const App = () => {
     }, 300);
     return () => clearTimeout(timer);
   }, [prescriptionText, isLoading]);
+
+  // Loads the per-issue prescription draft once. The resolver derives the
+  // issue key from context, so no payload is needed.
+  useEffect(() => {
+    let cancelled = false;
+    const loadDraft = async () => {
+      try {
+        const response = await invoke('getRxDraft', {});
+        if (cancelled || !response || response.ok !== true) {
+          return;
+        }
+        if (response.issueKey) {
+          setRxIssueKey(response.issueKey);
+        }
+        const draft = response.draft;
+        if (draft && typeof draft === 'object') {
+          if (typeof draft.patientName === 'string') {
+            setPatientName(draft.patientName);
+          }
+          if (typeof draft.age === 'string') {
+            setPatientAge(draft.age);
+          }
+          if (typeof draft.ward === 'string') {
+            setWard(draft.ward);
+          }
+          if (typeof draft.doctor === 'string') {
+            setDoctor(draft.doctor);
+          }
+          if (typeof draft.complaint === 'string') {
+            setComplaint(draft.complaint);
+          }
+          if (typeof draft.icd10 === 'string' && draft.icd10) {
+            setIcd10Text(draft.icd10);
+          }
+          if (Array.isArray(draft.rows) && draft.rows.length > 0) {
+            setRxRows(draft.rows.slice(0, 20).map((row) => ({
+              medicine: typeof row.medicine === 'string' ? row.medicine : '',
+              dosage: typeof row.dosage === 'string' ? row.dosage : '',
+              frequency: typeof row.frequency === 'string' ? row.frequency : '',
+              duration: typeof row.duration === 'string' ? row.duration : '',
+            })));
+          }
+        }
+      } catch {
+        // Drafts are additive: the pad stays usable when storage is down.
+      } finally {
+        if (!cancelled) {
+          setRxLoaded(true);
+        }
+      }
+    };
+    loadDraft();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Debounced draft save: every header or row edit persists per issue.
+  useEffect(() => {
+    if (!rxLoaded) {
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setRxSaving(true);
+      try {
+        await invoke('saveRxDraft', {
+          draft: {
+            patientName, age: patientAge, ward, doctor, complaint, icd10: icd10Text, rows: rxRows,
+          },
+        });
+      } catch {
+        // Ignore: the pad stays editable and the next edit retries.
+      } finally {
+        setRxSaving(false);
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [patientName, patientAge, ward, doctor, complaint, icd10Text, rxRows, rxLoaded]);
+
+  // Type-ahead for the focused Rx medicine row. Uses the same
+  // suggestMedicines resolver as the triage textarea.
+  useEffect(() => {
+    if (activeRxIndex === null || activeRxIndex === undefined) {
+      return undefined;
+    }
+    const row = rxRows[activeRxIndex];
+    const prefix = row && typeof row.medicine === 'string' ? row.medicine.trim() : '';
+    if (prefix.length < 2) {
+      setRxSuggestions([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setRxSuggestLoading(true);
+      try {
+        const response = await invoke('suggestMedicines', { prefix, limit: 6 });
+        setRxSuggestions(response && response.ok === true && Array.isArray(response.results)
+          ? response.results.filter((name) => typeof name === 'string').slice(0, 6)
+          : []);
+      } catch {
+        setRxSuggestions([]);
+      } finally {
+        setRxSuggestLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [activeRxIndex, rxRows]);
 
   // Replaces the line being typed with the chosen suggestion.
   const applySuggestion = (name) => {
@@ -654,8 +803,46 @@ const App = () => {
     }
   };
 
+  const updateRxRow = (index, field, value) => {
+    setRxRows((current) => current.map((row, position) => (
+      position === index ? { ...row, [field]: value } : row
+    )));
+  };
+
+  const addRxRow = () => {
+    setRxRows((current) => (current.length >= 20 ? current : [...current, emptyRxRow()]));
+  };
+
+  const removeRxRow = (index) => {
+    setRxRows((current) => (current.length <= 1 ? [emptyRxRow()] : current.filter((_, position) => position !== index)));
+    setActiveRxIndex(null);
+    setRxSuggestions([]);
+  };
+
+  const applyRxSuggestion = (index, name) => {
+    updateRxRow(index, 'medicine', name);
+    setActiveRxIndex(null);
+    setRxSuggestions([]);
+  };
+
+  const syncRxToTriage = () => {
+    const text = rxRowsToText(rxRows);
+    if (text) {
+      setPrescriptionText(text);
+    }
+  };
+
   const loadSample = () => {
     setPrescriptionText(SAMPLE_TEXT);
+    setPatientName(DEMO_RX.patientName);
+    setPatientAge(DEMO_RX.age);
+    setWard(DEMO_RX.ward);
+    setDoctor(DEMO_RX.doctor);
+    setComplaint(DEMO_RX.complaint);
+    setIcd10Text(DEMO_RX.icd10);
+    setRxRows(DEMO_RX.rows.map((row) => ({ ...row })));
+    setDispatchFeedback(null);
+    setLinkedTickets([]);
     setError(null);
   };
 
@@ -671,6 +858,17 @@ const App = () => {
     setSectionTab(0);
     setJiraLoading(false);
     setJiraFeedback(null);
+    setPatientName('');
+    setPatientAge('');
+    setWard('');
+    setDoctor('');
+    setComplaint('');
+    setRxRows([emptyRxRow()]);
+    setActiveRxIndex(null);
+    setRxSuggestions([]);
+    setDispatchLoading(false);
+    setDispatchFeedback(null);
+    setLinkedTickets([]);
   };
 
   const entities = result && Array.isArray(result.entities) ? result.entities : [];
@@ -726,6 +924,74 @@ const App = () => {
     }
   };
 
+  // Creates interconnected follow-up tickets (NCT-2, NCT-3, ...) from the
+  // last triage result plus the prescription header. The resolver decides
+  // the project, issue type, and Relates links; this only builds triggers.
+  const dispatchToDepartments = async () => {
+    if (!result || isLoading || dispatchLoading) {
+      return;
+    }
+    setDispatchLoading(true);
+    setDispatchFeedback(null);
+    try {
+      const referrals = asArray(algo.conditions)
+        .map((condition) => {
+          const referral = (condition && condition.referral) || {};
+          return {
+            specialty: cleanValue(referral.specialty) || '',
+            code: cleanValue(condition && condition.icd10_code) || '',
+          };
+        })
+        .filter((referral) => referral.specialty || referral.code)
+        .slice(0, 5);
+      const outbreaks = algoSignals
+        .filter((signal) => signal && signal.significant)
+        .map((signal) => ({
+          icd10: cleanValue(signal && signal.icd10_code) || '',
+          ward: ward.trim() || 'default',
+          detail: `${Number(signal.count || 0)} cases, spike ${Number(signal.spike_ratio || 0)}x`,
+        }))
+        .filter((spike) => spike.icd10)
+        .slice(0, 5);
+      const pharmacyReason = highConflicts.length > 0
+        ? `High-severity: ${highConflicts.map((conflict) => (
+          `${cleanValue(conflict && conflict.drug_a) || 'Unknown'} + ${cleanValue(conflict && conflict.drug_b) || 'Unknown'}`
+        )).slice(0, 3).join('; ')}`
+        : unknownItems.length > 0
+          ? `Needs review: ${unknownItems.map(({ entity }) => cleanValue(entity && entity.input) || 'line').slice(0, 3).join('; ')}`
+          : '';
+      const response = await invoke('createLinkedTickets', {
+        patientName: patientName.trim() || 'Patient',
+        ward: ward.trim() || 'default',
+        pharmacy: { needed: highConflicts.length > 0 || unknownItems.length > 0, reason: pharmacyReason },
+        referrals,
+        outbreaks,
+        summaryText: `${matchedItems.length} matched, ${unknownItems.length} need review, ${highConflicts.length} high conflicts`,
+      });
+      if (!response || response.ok !== true) {
+        setDispatchFeedback({ type: 'error', text: (response && response.error) || 'Ticket creation returned an unexpected response.' });
+        return;
+      }
+      const tickets = Array.isArray(response.tickets) ? response.tickets : [];
+      setLinkedTickets(tickets);
+      if (tickets.length === 0) {
+        setDispatchFeedback({ type: 'info', text: (response && response.message) || 'No linked tickets needed for this result.' });
+        return;
+      }
+      const keys = tickets.map((ticket) => ticket.key).join(', ');
+      const warning = response.message ? ` ${response.message}` : '';
+      const linkErrors = Array.isArray(response.errors) && response.errors.length > 0
+        ? ` Notes: ${response.errors.join(' ')}`
+        : '';
+      setDispatchFeedback({ type: 'success', text: `Created ${tickets.length} linked ticket(s): ${keys}.${warning}${linkErrors}` });
+    } catch (err) {
+      const message = err && err.message ? err.message : String(err);
+      setDispatchFeedback({ type: 'error', text: `Dispatch failed: ${message}.` });
+    } finally {
+      setDispatchLoading(false);
+    }
+  };
+
   const statusLozenge = isLoading ? (
     <Lozenge appearance="inprogress">Running</Lozenge>
   ) : error ? (
@@ -752,6 +1018,148 @@ const App = () => {
           low-confidence lines before clinical use.
         </Text>
       </Stack>
+
+      <Box padding="space.150">
+        <Stack space="space.100">
+          <Inline space="space.100" alignBlock="center" spread="space-between">
+            <Heading as="h3">Rx Prescription Pad</Heading>
+            <Inline space="space.050" alignBlock="center">
+              {rxIssueKey ? <Tag text={rxIssueKey} /> : null}
+              {rxSaving ? <Text>Saving…</Text> : <Text>Draft saved per issue</Text>}
+            </Inline>
+          </Inline>
+          <Inline space="space.100" alignBlock="end">
+            <Stack space="space.025">
+              <Label labelFor="rx-patient">Patient name</Label>
+              <Textfield
+                id="rx-patient"
+                name="rx-patient"
+                value={patientName}
+                onChange={(event) => setPatientName(event.target.value)}
+                placeholder="Rahim Uddin"
+              />
+            </Stack>
+            <Stack space="space.025">
+              <Label labelFor="rx-age">Age</Label>
+              <Textfield
+                id="rx-age"
+                name="rx-age"
+                value={patientAge}
+                onChange={(event) => setPatientAge(event.target.value)}
+                placeholder="45"
+              />
+            </Stack>
+            <Stack space="space.025">
+              <Label labelFor="rx-ward">Ward</Label>
+              <Textfield
+                id="rx-ward"
+                name="rx-ward"
+                value={ward}
+                onChange={(event) => setWard(event.target.value)}
+                placeholder="Medicine Ward-3"
+              />
+            </Stack>
+            <Stack space="space.025">
+              <Label labelFor="rx-doctor">Prescribing doctor</Label>
+              <Textfield
+                id="rx-doctor"
+                name="rx-doctor"
+                value={doctor}
+                onChange={(event) => setDoctor(event.target.value)}
+                placeholder="Dr. S. Rahman"
+              />
+            </Stack>
+          </Inline>
+          <Stack space="space.025">
+            <Label labelFor="rx-complaint">Chief complaint (optional)</Label>
+            <Textfield
+              id="rx-complaint"
+              name="rx-complaint"
+              value={complaint}
+              onChange={(event) => setComplaint(event.target.value)}
+              placeholder="Fever + cough for 3 days"
+            />
+          </Stack>
+          {rxRows.map((row, index) => (
+            <Box key={`rx-row-${index}`} padding="space.100">
+              <Stack space="space.050">
+                <Inline space="space.100" alignBlock="center" spread="space-between">
+                  <Strong>{`Medicine ${index + 1}`}</Strong>
+                  <Button appearance="subtle" onClick={() => removeRxRow(index)}>
+                    Remove
+                  </Button>
+                </Inline>
+                <Stack space="space.025">
+                  <Label labelFor={`rx-medicine-${index}`}>Medicine (autocomplete)</Label>
+                  <Textfield
+                    id={`rx-medicine-${index}`}
+                    name={`rx-medicine-${index}`}
+                    value={row.medicine}
+                    onFocus={() => {
+                      setActiveRxIndex(index);
+                    }}
+                    onChange={(event) => {
+                      setActiveRxIndex(index);
+                      updateRxRow(index, 'medicine', event.target.value);
+                    }}
+                    placeholder="Start typing, e.g. Seclo"
+                  />
+                </Stack>
+                {activeRxIndex === index && rxSuggestLoading ? (
+                  <Text>Searching medicines…</Text>
+                ) : null}
+                {activeRxIndex === index && rxSuggestions.length > 0 ? (
+                  <Stack space="space.025">
+                    {rxSuggestions.map((name) => (
+                      <Button key={name} appearance="subtle" onClick={() => applyRxSuggestion(index, name)}>
+                        {name}
+                      </Button>
+                    ))}
+                  </Stack>
+                ) : null}
+                <Inline space="space.100" alignBlock="end">
+                  <Stack space="space.025">
+                    <Label labelFor={`rx-dosage-${index}`}>Dosage / strength</Label>
+                    <Textfield
+                      id={`rx-dosage-${index}`}
+                      name={`rx-dosage-${index}`}
+                      value={row.dosage}
+                      onChange={(event) => updateRxRow(index, 'dosage', event.target.value)}
+                      placeholder="20mg"
+                    />
+                  </Stack>
+                  <Stack space="space.025">
+                    <Label labelFor={`rx-frequency-${index}`}>Frequency</Label>
+                    <Textfield
+                      id={`rx-frequency-${index}`}
+                      name={`rx-frequency-${index}`}
+                      value={row.frequency}
+                      onChange={(event) => updateRxRow(index, 'frequency', event.target.value)}
+                      placeholder="1+0+1"
+                    />
+                  </Stack>
+                  <Stack space="space.025">
+                    <Label labelFor={`rx-duration-${index}`}>Duration</Label>
+                    <Textfield
+                      id={`rx-duration-${index}`}
+                      name={`rx-duration-${index}`}
+                      value={row.duration}
+                      onChange={(event) => updateRxRow(index, 'duration', event.target.value)}
+                      placeholder="5 days"
+                    />
+                  </Stack>
+                </Inline>
+              </Stack>
+            </Box>
+          ))}
+          <Inline space="space.100" alignBlock="center">
+            <Button onClick={addRxRow}>+ Add Medicine</Button>
+            <Button appearance="subtle" onClick={syncRxToTriage} isDisabled={rxRowsToText(rxRows).length === 0}>
+              Use Rx in triage input
+            </Button>
+          </Inline>
+        </Stack>
+      </Box>
 
       {result && result.matcher_ready === false ? (
         <SectionMessage title="Matcher dataset not loaded" appearance="warning">
@@ -935,6 +1343,53 @@ const App = () => {
               <PatientCard items={indexedEntities} normalizeResults={normalizeResults} algo={algo} />
             </TabPanel>
           </Tabs>
+
+          <Box padding="space.100">
+            <Stack space="space.100">
+              <Inline space="space.100" alignBlock="center" spread="space-between">
+                <Heading as="h4">Dispatch to Departments</Heading>
+                {dispatchLoading ? (
+                  <Inline space="space.050" alignBlock="center">
+                    <Spinner size="small" label="Creating linked tickets" />
+                    <Text>Creating tickets…</Text>
+                  </Inline>
+                ) : null}
+              </Inline>
+              <Text>
+                Creates linked NCT follow-ups in this project for pharmacy review, referrals, and outbreak alerts.
+              </Text>
+              <Inline space="space.100" alignBlock="center">
+                <Button
+                  appearance="primary"
+                  onClick={dispatchToDepartments}
+                  isDisabled={!result || isLoading || dispatchLoading}
+                >
+                  Dispatch to Departments
+                </Button>
+              </Inline>
+              {dispatchFeedback ? (
+                <SectionMessage
+                  title={dispatchFeedback.type === 'success' ? 'Linked tickets created' : dispatchFeedback.type === 'info' ? 'Nothing to dispatch' : 'Dispatch failed'}
+                  appearance={dispatchFeedback.type === 'success' ? 'confirmation' : dispatchFeedback.type === 'info' ? 'information' : 'error'}
+                >
+                  <Text>{dispatchFeedback.text}</Text>
+                </SectionMessage>
+              ) : null}
+              {linkedTickets.length > 0 ? (
+                <Inline space="space.100" alignBlock="center">
+                  {linkedTickets.map((ticket) => (
+                    ticket.url ? (
+                      <Link key={ticket.key} href={ticket.url}>
+                        {`${ticket.key}: ${ticket.summary}`}
+                      </Link>
+                    ) : (
+                      <Tag key={ticket.key} text={`${ticket.key}: ${ticket.summary}`} />
+                    )
+                  ))}
+                </Inline>
+              ) : null}
+            </Stack>
+          </Box>
         </Stack>
       ) : null}
     </Stack>

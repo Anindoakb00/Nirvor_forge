@@ -550,4 +550,268 @@ resolver.define('normalizeGenerics', async (req) => {
   };
 });
 
+// ---------------------------------------------------------------------------
+// Rx prescription draft (Forge Key-Value Storage, per issue)
+//
+// The NCT panel keeps an editable prescription pad. Refreshing NCT-1 must
+// keep the draft, so the frontend saves it here keyed by issue key.
+// Uses the same storage:app scope the outbreak history already needs, so no
+// manifest change is required. Never throws: storage failures resolve to
+// ok: false so the panel stays usable.
+// ---------------------------------------------------------------------------
+const rxDraftKey = (issueKey) => `nirvor-rx-draft-v1:${issueKey}`;
+
+const cleanDraftString = (value, max) => {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  return value.trim().slice(0, max);
+};
+
+const cleanRxDraft = (draft) => {
+  const source = draft && typeof draft === 'object' ? draft : {};
+  const rows = Array.isArray(source.rows) ? source.rows : [];
+  return {
+    patientName: cleanDraftString(source.patientName, 120),
+    age: cleanDraftString(source.age, 20),
+    ward: cleanDraftString(source.ward, 120),
+    doctor: cleanDraftString(source.doctor, 120),
+    complaint: cleanDraftString(source.complaint, 240),
+    icd10: cleanDraftString(source.icd10, 240),
+    rows: rows.slice(0, 20).map((row) => ({
+      medicine: cleanDraftString(row && row.medicine, 200),
+      dosage: cleanDraftString(row && row.dosage, 80),
+      frequency: cleanDraftString(row && row.frequency, 40),
+      duration: cleanDraftString(row && row.duration, 40),
+    })),
+  };
+};
+
+resolver.define('getRxDraft', async (req) => {
+  const issueKey = resolveIssueKey(req);
+  if (!issueKey) {
+    return { ok: false, error: 'No Jira issue found.', issueKey: null, draft: null };
+  }
+  try {
+    const draft = await kvs.get(rxDraftKey(issueKey));
+    return { ok: true, issueKey, draft: draft && typeof draft === 'object' ? draft : null };
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    return { ok: false, error: `Could not read the prescription draft (${message}).`, issueKey, draft: null };
+  }
+});
+
+resolver.define('saveRxDraft', async (req) => {
+  const issueKey = resolveIssueKey(req);
+  if (!issueKey) {
+    return { ok: false, error: 'No Jira issue found.' };
+  }
+  const raw = req.payload && typeof req.payload.draft === 'object' && req.payload.draft !== null
+    ? req.payload.draft
+    : req.payload || {};
+  try {
+    await kvs.set(rxDraftKey(issueKey), cleanRxDraft(raw));
+    return { ok: true, issueKey };
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    return { ok: false, error: `Could not save the prescription draft (${message}).` };
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Interconnected NCT tickets (createLinkedTickets)
+//
+// Creates follow-up issues in the same project and links each back to the
+// current NCT issue with a "Relates" link. Reuses the existing read:jira-work
+// and write:jira-work scopes: issue GET/POST and issueLink POST are covered,
+// so no manifest scope update is needed.
+//
+// Payload from the panel (all fields optional except the derived triggers):
+// {
+//   pharmacy: { needed: boolean, reason?: string },
+//   referrals: [{ specialty?: string, code?: string }],
+//   outbreaks: [{ icd10?: string, ward?: string, detail?: string }],
+//   patientName?: string, ward?: string, summaryText?: string
+// }
+// Always resolves (never throws) so the panel shows a message, not a crash.
+// ---------------------------------------------------------------------------
+const linkedAdf = (lines) => ({
+  version: 1,
+  type: 'doc',
+  content: (Array.isArray(lines) && lines.length > 0 ? lines : ['Nirvor follow-up ticket.'])
+    .slice(0, 20)
+    .map(adfParagraph),
+});
+
+const createOneIssue = async (projectKey, issueTypeId, summary, descriptionLines, labels) => {
+  const created = await callJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      fields: {
+        project: { key: projectKey },
+        summary: String(summary).slice(0, 255),
+        description: linkedAdf(descriptionLines),
+        issuetype: { id: issueTypeId },
+        labels: (Array.isArray(labels) ? labels : [])
+          .filter((label) => typeof label === 'string')
+          .map((label) => label.trim().replace(/\s+/g, '-').toLowerCase())
+          .filter(Boolean)
+          .slice(0, 10),
+      },
+    }),
+  });
+  if (!created.ok) {
+    return { ok: false, error: created.error };
+  }
+  const key = created.body && created.body.key ? created.body.key : null;
+  const id = created.body && created.body.id ? created.body.id : null;
+  if (!key) {
+    return { ok: false, error: 'Jira created an issue without a key.' };
+  }
+  return { ok: true, key, id };
+};
+
+const linkIssues = async (newKey, currentKey) => {
+  const linked = await callJira(route`/rest/api/3/issueLink`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      type: { name: 'Relates' },
+      inwardIssue: { key: newKey },
+      outwardIssue: { key: currentKey },
+    }),
+  });
+  return linked.ok ? { ok: true } : { ok: false, error: linked.error };
+};
+
+resolver.define('createLinkedTickets', async (req) => {
+  const issueKey = resolveIssueKey(req);
+  if (!issueKey) {
+    return { ok: false, error: 'No Jira issue found. Open the panel on an issue, then try again.', tickets: [] };
+  }
+  const payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
+  const patientName = cleanDraftString(payload.patientName, 120) || issueKey;
+  const ward = cleanDraftString(payload.ward || payload.wardName, 120) || 'default';
+  const pharmacy = payload.pharmacy && typeof payload.pharmacy === 'object' ? payload.pharmacy : {};
+  const referrals = (Array.isArray(payload.referrals) ? payload.referrals : []).slice(0, 5);
+  const outbreaks = (Array.isArray(payload.outbreaks) ? payload.outbreaks : []).slice(0, 5);
+  const summaryText = cleanDraftString(payload.summaryText, 500);
+
+  // Read the current issue for its project key and a valid issue type id, so
+  // the follow-ups are created in the same NCT project with a type Jira
+  // accepts. Falls back to the NCT prefix when the GET shape is unexpected.
+  const current = await callJira(route`/rest/api/3/issue/${issueKey}?fields=project,issuetype`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (!current.ok) {
+    return { ok: false, error: `Could not read ${issueKey} (${current.error}).`, tickets: [] };
+  }
+  const projectKey = current.body && current.body.fields && current.body.fields.project
+    ? current.body.fields.project.key
+    : String(issueKey).split('-')[0];
+  const issueTypeId = current.body && current.body.fields && current.body.fields.issuetype
+    ? current.body.fields.issuetype.id
+    : null;
+  if (!projectKey || !issueTypeId) {
+    return { ok: false, error: `Could not determine the project or issue type for ${issueKey}.`, tickets: [] };
+  }
+
+  // Base URL for clickable /browse/ links. Falls back to keys alone.
+  let siteBase = '';
+  const serverInfo = await callJira(route`/rest/api/3/serverInfo`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  if (serverInfo.ok && serverInfo.body && typeof serverInfo.body.baseUrl === 'string') {
+    siteBase = serverInfo.body.baseUrl.replace(/\/+$/, '');
+  }
+
+  const toCreate = [];
+  if (pharmacy.needed === true) {
+    toCreate.push({
+      kind: 'pharmacy',
+      summary: `Pharmacy Review: ${patientName}`,
+      description: [
+        `Follow-up to ${issueKey}: pharmacist review requested from the NCT prescription pad.`,
+        `Reason: ${cleanDraftString(pharmacy.reason, 240) || 'high-severity interaction or needs-review line'}.`,
+        summaryText ? `Triage: ${summaryText}` : null,
+      ].filter(Boolean),
+      labels: [LABEL_INTERACTION_HIGH, LABEL_NEEDS_REVIEW],
+    });
+  }
+  referrals.forEach((referral) => {
+    const specialty = cleanDraftString(referral && referral.specialty, 120);
+    const code = cleanDraftString(referral && referral.code, 40);
+    if (!specialty && !code) {
+      return;
+    }
+    toCreate.push({
+      kind: 'referral',
+      summary: `Referral: ${specialty || 'Specialist'} — ${patientName}`,
+      description: [
+        `Follow-up to ${issueKey}: specialist referral from the NCT prescription pad.`,
+        `Department: ${specialty || 'Not mapped'}${code ? ` (ICD-10 ${code})` : ''}.`,
+        `Ward: ${ward}.`,
+      ],
+      labels: ['referral'],
+    });
+  });
+  outbreaks.forEach((spike) => {
+    const code = cleanDraftString(spike && spike.icd10, 40);
+    const spikeWard = cleanDraftString(spike && (spike.ward || ward), 120) || ward;
+    if (!code) {
+      return;
+    }
+    toCreate.push({
+      kind: 'outbreak',
+      summary: `Outbreak Alert: ${code} (${spikeWard})`,
+      description: [
+        `Follow-up to ${issueKey}: outbreak signal from the NCT prescription pad.`,
+        `ICD-10 ${code} in ${spikeWard}${spike && spike.detail ? `: ${cleanDraftString(spike.detail, 200)}` : '.'}`,
+      ],
+      labels: ['outbreak-watch'],
+    });
+  });
+
+  if (toCreate.length === 0) {
+    return { ok: true, issueKey, projectKey, tickets: [], message: 'No linked tickets needed for this result.' };
+  }
+
+  const tickets = [];
+  const errors = [];
+  for (const item of toCreate.slice(0, 7)) {
+    const made = await createOneIssue(projectKey, issueTypeId, item.summary, item.description, item.labels);
+    if (!made.ok) {
+      errors.push(`${item.kind}: ${made.error}`);
+      continue;
+    }
+    const link = await linkIssues(made.key, issueKey);
+    tickets.push({
+      key: made.key,
+      id: made.id,
+      kind: item.kind,
+      summary: item.summary,
+      url: siteBase ? `${siteBase}/browse/${made.key}` : null,
+      linkWarning: link.ok ? null : link.error,
+    });
+    if (!link.ok) {
+      errors.push(`${made.key}: link failed (${link.error}).`);
+    }
+  }
+
+  if (tickets.length === 0) {
+    return { ok: false, error: `Could not create linked tickets: ${errors.join(' ')}`.slice(0, 500), tickets: [] };
+  }
+  return {
+    ok: true,
+    issueKey,
+    projectKey,
+    tickets,
+    errors,
+    message: errors.length > 0 ? `Created ${tickets.length} ticket(s) with warnings.` : null,
+  };
+});
+
 export const handler = resolver.getDefinitions();
